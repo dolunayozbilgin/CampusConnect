@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/my_events.dart';
 import '../models/campus_event.dart';
+import '../providers/joined_events_provider.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_spacing.dart';
 import '../utils/app_text_styles.dart';
@@ -18,9 +19,10 @@ class MyEventsScreen extends StatefulWidget {
 class _MyEventsScreenState extends State<MyEventsScreen> {
   @override
   Widget build(BuildContext context) {
-    final countLabel = myEvents.length == 1
+    final events = context.watch<JoinedEventsProvider>().events;
+    final countLabel = events.length == 1
         ? '1 event you joined'
-        : '${myEvents.length} events you joined';
+        : '${events.length} events you joined';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -36,16 +38,16 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
         ),
         const SizedBox(height: AppSpacing.md),
         Expanded(
-          child: myEvents.isEmpty
+          child: events.isEmpty
               ? const _EmptyMyEvents()
               : ListView.separated(
                   padding: AppSpacing.listPadding,
-                  itemCount: myEvents.length,
+                  itemCount: events.length,
                   separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     return _MyEventCard(
-                      event: myEvents[index],
-                      onRemove: () => _confirmRemove(index),
+                      event: events[index],
+                      onRemove: () => _confirmRemove(events[index], index),
                     );
                   },
                 ),
@@ -54,8 +56,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
     );
   }
 
-  void _confirmRemove(int index) {
-    final event = myEvents[index];
+  void _confirmRemove(CampusEvent event, int index) {
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -73,7 +74,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
-                _removeEvent(index);
+                _removeEvent(event, index);
               },
               style: TextButton.styleFrom(foregroundColor: AppColors.error),
               child: const Text('Leave'),
@@ -84,23 +85,18 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
     );
   }
 
-  void _removeEvent(int index) {
-    final removed = myEvents[index];
-    setState(() {
-      myEvents.removeAt(index);
-    });
+  void _removeEvent(CampusEvent event, int index) {
+    final provider = context.read<JoinedEventsProvider>();
+    provider.leave(event);
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Left ${removed.title}'),
+          content: Text('Left ${event.title}'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () {
-              myEvents.insert(index, removed);
-              if (mounted) setState(() {});
-            },
+            onPressed: () => provider.join(event, index: index),
           ),
         ),
       );

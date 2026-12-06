@@ -124,10 +124,7 @@ class _MyEventCard extends StatelessWidget {
         onTap: () {
           Navigator.push(
             context,
-            MaterialPageRoute(
-              builder: (_) =>
-                  EventDetailsScreen(event: event, initiallyJoined: true),
-            ),
+            MaterialPageRoute(builder: (_) => EventDetailsScreen(event: event)),
           );
         },
         child: Padding(

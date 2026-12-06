@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
+import '../services/auth_failure.dart';
 import '../utils/app_colors.dart';
+import '../widgets/auth_error_banner.dart';
 
-// Opened from "Forgot password?" on Login. UI only for now: the reset email
-// itself is sent once Firebase Authentication is added in Step 3.
+// Opened from "Forgot password?" on Login. Firebase Authentication emails the
+// reset link; the new password is chosen on the page that link opens.
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
 
@@ -14,6 +18,10 @@ class ResetPasswordScreen extends StatefulWidget {
 class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  // True while the request is on its way, so the button cannot be tapped twice.
+  bool _sending = false;
+  // Why the last request failed, shown above the button.
+  String? _error;
 
   @override
   void dispose() {
@@ -33,11 +41,37 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     return null;
   }
 
-  void _sendLink() {
+  Future<void> _sendLink() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // The message is the same whether or not the account exists, so the
-    // screen never reveals which emails are registered.
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await context.read<AuthProvider>().sendPasswordReset(
+        email: _emailController.text,
+      );
+      if (mounted) _showSentDialog();
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      // These codes would tell a stranger whether an account exists, so the
+      // screen answers them like a sent link. The rest can be fixed by the
+      // user (connection, typo, waiting) and are shown as an error.
+      const revealsAccount = {'user-not-found', 'user-disabled'};
+      if (revealsAccount.contains(failure.code)) {
+        _showSentDialog();
+      } else {
+        setState(() => _error = failure.message);
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  // The message is the same whether or not the account exists, so the
+  // screen never reveals which emails are registered.
+  void _showSentDialog() {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -113,10 +147,23 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
+                if (_error != null) ...[
+                  AuthErrorBanner(message: _error!),
+                  const SizedBox(height: 16),
+                ],
                 FilledButton.icon(
-                  onPressed: _sendLink,
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('Send reset link'),
+                  onPressed: _sending ? null : _sendLink,
+                  icon: _sending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.arrow_forward, size: 18),
+                  label: Text(_sending ? 'Sending...' : 'Send reset link'),
                 ),
                 const SizedBox(height: 12),
                 Center(

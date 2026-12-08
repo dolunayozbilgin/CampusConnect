@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/campus_event.dart';
+import '../models/event_comment.dart';
 import '../providers/joined_events_provider.dart';
+import '../services/comment_service.dart';
 import '../utils/app_colors.dart';
 import '../widgets/event_cover.dart';
 import '../widgets/event_date_tile.dart';
 import '../widgets/event_tag.dart';
-import '../data/sample_people.dart';
 import 'attendees_screen.dart';
 import 'create_event_screen.dart';
 import 'discussion_screen.dart';
@@ -43,8 +44,16 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
 
   bool get _isFull => _going >= _event.capacity;
 
-  String get _commentLabel {
-    final count = commentsFor(_event.id).length;
+  // The live comment count from Firestore. It updates by itself when someone
+  // posts or deletes a comment on the Discussion screen.
+  late final Stream<List<EventComment>> _comments = context
+      .read<CommentService>()
+      .watchComments(widget.event.id);
+
+  String _commentLabel(AsyncSnapshot<List<EventComment>> snapshot) {
+    if (snapshot.hasError) return 'Unavailable';
+    if (!snapshot.hasData) return '...';
+    final count = snapshot.data!.length;
     return count == 1 ? '1 comment' : '$count comments';
   }
 
@@ -292,20 +301,19 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              _LinkRow(
+              StreamBuilder<List<EventComment>>(
+                stream: _comments,
+                builder: (context, snapshot) => _LinkRow(
                 icon: Icons.chat_bubble_outline,
                 label: 'Discussion',
-                value: _commentLabel,
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => DiscussionScreen(event: event),
-                    ),
-                  );
-                  // Comments may have been posted or deleted.
-                  if (mounted) setState(() {});
-                },
+                value: _commentLabel(snapshot),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => DiscussionScreen(event: event),
+                  ),
+                ),
+              ),
               ),
             ],
           ),

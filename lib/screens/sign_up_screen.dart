@@ -79,6 +79,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
   // Complete your profile (or skipped).
   void _openCompleteProfile() {
     final profile = UserProfile(
+      uid: '',
       name: _nameController.text.trim(),
       email: _emailController.text.trim(),
       faculty: 'Engineering',

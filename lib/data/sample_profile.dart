@@ -22,6 +22,7 @@ const List<String> profileInterests = [
 
 // Placeholder signed-in user. Real data comes in with Firebase later.
 const UserProfile sampleProfile = UserProfile(
+  uid: 'sample',
   name: 'Alp Gül',
   email: 'alp.gul@sabanciuniv.edu',
   faculty: 'Engineering',

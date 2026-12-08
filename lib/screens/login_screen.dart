@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../providers/auth_provider.dart';
+import '../services/auth_failure.dart';
 import '../utils/app_colors.dart';
-import 'event_feed_screen.dart';
+import '../widgets/auth_error_banner.dart';
 import 'reset_password_screen.dart';
 import 'sign_up_screen.dart';
 
@@ -17,6 +20,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  // Local to this form: a request is running, and why the last one failed.
+  bool _submitting = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -46,34 +52,27 @@ class _LoginScreenState extends State<LoginScreen> {
     return null;
   }
 
-  void _openFeed() {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const EventFeedScreen()),
-      (route) => false,
-    );
-  }
-
-  void _submit() {
+  Future<void> _submit() async {
     final isValid = _formKey.currentState!.validate();
     if (!isValid) return;
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Welcome back!'),
-        content: Text('Logged in as ${_emailController.text.trim()}'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _openFeed();
-            },
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await context.read<AuthProvider>().signIn(
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+      // Nothing to open here: AuthGate swaps Login for the feed as soon as
+      // the signed-in user arrives.
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      setState(() => _error = failure.message);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
@@ -205,11 +204,26 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Log in button with arrow icon
+                // Why the last attempt failed, e.g. wrong password
+                if (_error != null) ...[
+                  AuthErrorBanner(message: _error!),
+                  const SizedBox(height: 16),
+                ],
+
+                // Log in button with arrow icon, a spinner while waiting
                 FilledButton.icon(
-                  onPressed: _submit,
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('Log in'),
+                  onPressed: _submitting ? null : _submit,
+                  icon: _submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.arrow_forward, size: 18),
+                  label: Text(_submitting ? 'Logging in...' : 'Log in'),
                 ),
                 const SizedBox(height: 20),
 

@@ -1,10 +1,11 @@
-﻿import 'dart:io';
+import 'dart:io';
 
 import 'package:campusconnect/screens/event_feed_screen.dart';
 import 'package:campusconnect/screens/sign_up_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_auth_service.dart';
 import 'support/quiet_http.dart';
 
 Future<void> _tapCreateAccount(WidgetTester tester) async {
@@ -21,7 +22,7 @@ void main() {
   });
 
   testWidgets('empty sign up shows an error under each field', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
+    await tester.pumpWidget(authTestApp(home: const SignUpScreen()));
 
     await _tapCreateAccount(tester);
 
@@ -33,7 +34,7 @@ void main() {
   testWidgets('sign up rejects a short password and a mismatched confirm', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
+    await tester.pumpWidget(authTestApp(home: const SignUpScreen()));
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Deniz Yilmaz');
@@ -48,7 +49,7 @@ void main() {
   });
 
   testWidgets('a valid sign up opens the confirmation dialog', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
+    await tester.pumpWidget(authTestApp(home: const SignUpScreen()));
 
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.at(0), 'Deniz Yilmaz');
@@ -61,7 +62,9 @@ void main() {
     expect(find.textContaining('Welcome, Deniz Yilmaz'), findsOneWidget);
   });
 
-  testWidgets('event feed lists cards and can filter them away', (tester) async {
+  testWidgets('event feed lists cards and can filter them away', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: EventFeedScreen()));
     await tester.pump();
 
@@ -93,4 +96,3 @@ void main() {
     expect(find.text('Campus Film Night'), findsNothing);
   });
 }
-

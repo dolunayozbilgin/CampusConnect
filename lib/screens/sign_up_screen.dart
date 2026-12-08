@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/user_profile.dart';
+import '../providers/auth_provider.dart';
+import '../services/auth_failure.dart';
 import '../utils/app_colors.dart';
+import '../widgets/auth_error_banner.dart';
 import 'edit_profile_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -20,6 +24,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  // Local to this form: a request is running, and why the last one failed.
+  bool _submitting = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -79,7 +86,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
       bio: '',
       interests: const [],
     );
-    // Keep Login underneath so Back from the next screen returns there.
+    // Keep the first route underneath. The account is already signed in by
+    // now, so that route is the event feed and Back returns there.
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
@@ -89,10 +97,34 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final isValid = _formKey.currentState!.validate();
     if (!isValid) return;
 
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    try {
+      await context.read<AuthProvider>().signUp(
+        name: _nameController.text,
+        email: _emailController.text,
+        password: _passwordController.text,
+      );
+    } on AuthFailure catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _error = failure.message;
+        _submitting = false;
+      });
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _submitting = false);
+    _showAccountCreated();
+  }
+
+  void _showAccountCreated() {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -274,10 +306,27 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 ),
                 const SizedBox(height: 28),
 
+                // Why the last attempt failed, e.g. email already in use
+                if (_error != null) ...[
+                  AuthErrorBanner(message: _error!),
+                  const SizedBox(height: 16),
+                ],
+
                 FilledButton.icon(
-                  onPressed: _submit,
-                  icon: const Icon(Icons.arrow_forward, size: 18),
-                  label: const Text('Create account'),
+                  onPressed: _submitting ? null : _submit,
+                  icon: _submitting
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.arrow_forward, size: 18),
+                  label: Text(
+                    _submitting ? 'Creating account...' : 'Create account',
+                  ),
                 ),
                 const SizedBox(height: 20),
 

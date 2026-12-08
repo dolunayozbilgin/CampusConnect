@@ -16,14 +16,21 @@ const testUser = AppUser(
 // An AuthService that never touches Firebase, so widget tests can sign in,
 // fail, and sign out in memory.
 class FakeAuthService implements AuthService {
-  FakeAuthService({AppUser? signedInUser, this.failure, this.hold})
-    : _current = signedInUser;
+  FakeAuthService({
+    AppUser? signedInUser,
+    this.failure,
+    this.signOutFailure,
+    this.hold,
+  }) : _current = signedInUser;
 
   AppUser? _current;
   final _changes = StreamController<AppUser?>.broadcast();
 
   // When set, signIn and signUp throw this instead of succeeding.
   AuthFailure? failure;
+
+  // When set, signOut throws this and the user stays signed in.
+  AuthFailure? signOutFailure;
 
   // When set, signIn and signUp wait for it. Lets a test look at the screen
   // while a request is still running.
@@ -69,6 +76,8 @@ class FakeAuthService implements AuthService {
   @override
   Future<void> signOut() async {
     signOutCalls++;
+    final failure = signOutFailure;
+    if (failure != null) throw failure;
     _set(null);
   }
 

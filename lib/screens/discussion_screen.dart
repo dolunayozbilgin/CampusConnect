@@ -1,23 +1,45 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/sample_people.dart';
 import '../models/campus_event.dart';
 import '../models/event_comment.dart';
+import '../providers/auth_provider.dart';
+import '../providers/comments_provider.dart';
+import '../providers/profile_provider.dart';
+import '../services/comment_service.dart';
 import '../utils/app_colors.dart';
 import '../widgets/initials_avatar.dart';
 
-class DiscussionScreen extends StatefulWidget {
+// Comments live in Firestore under events/{eventId}/comments. This screen
+// creates a CommentsProvider for the event while it is open.
+class DiscussionScreen extends StatelessWidget {
   const DiscussionScreen({super.key, required this.event});
 
   final CampusEvent event;
 
   @override
-  State<DiscussionScreen> createState() => _DiscussionScreenState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (context) =>
+          CommentsProvider(context.read<CommentService>(), event.id),
+      child: _DiscussionView(event: event),
+    );
+  }
 }
 
-class _DiscussionScreenState extends State<DiscussionScreen> {
+class _DiscussionView extends StatefulWidget {
+  const _DiscussionView({required this.event});
+
+  final CampusEvent event;
+
+  @override
+  State<_DiscussionView> createState() => _DiscussionViewState();
+}
+
+class _DiscussionViewState extends State<_DiscussionView> {
   final _commentController = TextEditingController();
-  late final List<EventComment> _comments = commentsFor(widget.event.id);
+  // True while a new comment is being sent.
+  bool _posting = false;
 
   @override
   void dispose() {
@@ -25,26 +47,51 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
     super.dispose();
   }
 
-  bool get _canPost => _commentController.text.trim().isNotEmpty;
+  bool get _canPost =>
+      !_posting && _commentController.text.trim().isNotEmpty;
 
-  void _post() {
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  // The name shown on the comment: the profile name, then the account name.
+  String _authorName() {
+    final profileName = context.read<ProfileProvider>().profile?.name ?? '';
+    if (profileName.isNotEmpty) return profileName;
+    final accountName = context.read<AuthProvider>().user?.displayName ?? '';
+    return accountName.isNotEmpty ? accountName : 'Student';
+  }
+
+  Future<void> _post() async {
     if (!_canPost) return;
-    setState(() {
-      _comments.add(
-        EventComment(
-          id: DateTime.now().toIso8601String(),
-          text: _commentController.text.trim(),
-          authorId: 'me',
-          authorName: 'You',
-          createdAt: DateTime.now(),
-        ),
+    final user = context.read<AuthProvider>().user;
+    if (user == null) return;
+    final comments = context.read<CommentsProvider>();
+
+    setState(() => _posting = true);
+    try {
+      await comments.add(
+        text: _commentController.text,
+        authorId: user.uid,
+        authorName: _authorName(),
       );
-      _commentController.clear();
-    });
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _posting = false);
+      _showMessage('Could not post your comment. Try again.');
+      return;
+    }
+    if (!mounted) return;
+    _commentController.clear();
     FocusScope.of(context).unfocus();
+    setState(() => _posting = false);
+    _showMessage('Comment posted');
   }
 
   Future<void> _delete(EventComment comment) async {
+    final comments = context.read<CommentsProvider>();
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -67,12 +114,23 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _comments.remove(comment));
+
+    try {
+      await comments.delete(comment);
+    } on Exception {
+      if (mounted) _showMessage('Could not delete the comment. Try again.');
+      return;
+    }
+    if (mounted) _showMessage('Comment deleted');
   }
 
   @override
   Widget build(BuildContext context) {
-    final count = _comments.length;
+    final provider = context.watch<CommentsProvider>();
+    final myUid = context.watch<AuthProvider>().user?.uid;
+    final comments = provider.comments;
+    final ready = !provider.isLoading && provider.error == null;
+    final count = comments.length;
     final countLabel = count == 1 ? '1 comment' : '$count comments';
 
     return Scaffold(
@@ -103,14 +161,45 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '$countLabel · Be respectful and stay on topic.',
+                    ready
+                        ? '$countLabel · Be respectful and stay on topic.'
+                        : 'Be respectful and stay on topic.',
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (_comments.isEmpty)
+                  if (provider.isLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 32),
+                      child: Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    )
+                  else if (provider.error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 32),
+                      child: Column(
+                        children: [
+                          Text(
+                            provider.error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: provider.retry,
+                            child: const Text('Try again'),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (comments.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 32),
                       child: Text(
@@ -118,14 +207,18 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
                         textAlign: TextAlign.center,
                         style: TextStyle(color: AppColors.textSecondary),
                       ),
-                    ),
-                  for (final comment in _comments) ...[
-                    _CommentCard(
-                      comment: comment,
-                      onDelete: comment.isBy('me') ? () => _delete(comment) : null,
-                    ),
-                    const SizedBox(height: 10),
-                  ],
+                    )
+                  else
+                    for (final comment in comments) ...[
+                      _CommentCard(
+                        comment: comment,
+                        // Only your own comments get a Delete button.
+                        onDelete: comment.isBy(myUid)
+                            ? () => _delete(comment)
+                            : null,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                 ],
               ),
             ),
@@ -147,17 +240,28 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
                     controller: _commentController,
                     minLines: 1,
                     maxLines: 4,
+                    maxLength: 500,
                     textCapitalization: TextCapitalization.sentences,
                     onChanged: (_) => setState(() {}),
                     decoration: const InputDecoration(
                       hintText: 'Write a comment...',
+                      counterText: '',
                     ),
                   ),
                   const SizedBox(height: 10),
                   FilledButton.icon(
-                    // Disabled while the field is empty.
+                    // Disabled while the field is empty or a post is running.
                     onPressed: _canPost ? _post : null,
-                    icon: const Icon(Icons.send_outlined, size: 18),
+                    icon: _posting
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.send_outlined, size: 18),
                     label: const Text('Post comment'),
                   ),
                   const SizedBox(height: 8),

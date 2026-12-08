@@ -10,11 +10,19 @@ class CreateEventScreen extends StatefulWidget {
   const CreateEventScreen({super.key, this.event});
 
   /// When set, the form opens in Edit Event mode for this event and pops
-  /// with the updated (or cancelled) event.
+  /// with the updated (or cancelled) event, or with [EventDeleted].
   final CampusEvent? event;
 
   @override
   State<CreateEventScreen> createState() => _CreateEventScreenState();
+}
+
+// What Edit Event pops with after the organizer deleted the event, so Event
+// Details knows to close too.
+class EventDeleted {
+  const EventDeleted(this.title);
+
+  final String title;
 }
 
 class _CreateEventScreenState extends State<CreateEventScreen> {
@@ -280,6 +288,36 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
     final saved = await _run(() => _service.cancelEvent(widget.event!.id));
     if (!saved || !mounted) return;
     Navigator.pop(context, widget.event!.copyWith(isCancelled: true));
+  }
+
+  Future<void> _confirmDeleteEvent() async {
+    final event = widget.event!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete ${event.title}?'),
+        content: const Text(
+          'The event is removed for everyone, including its attendees. '
+          'This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Keep event'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.error),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final deleted = await _run(() => _service.deleteEvent(event.id));
+    if (!deleted || !mounted) return;
+    Navigator.pop(context, EventDeleted(event.title));
   }
 
   Future<void> _publish() async {
@@ -586,6 +624,17 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                           padding: EdgeInsets.zero,
                         ),
                         child: const Text('Cancel event'),
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: _saving ? null : _confirmDeleteEvent,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.error,
+                          padding: EdgeInsets.zero,
+                        ),
+                        child: const Text('Delete event'),
                       ),
                     ),
                   ],

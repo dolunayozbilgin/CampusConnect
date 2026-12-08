@@ -41,8 +41,8 @@ service cloud.firestore {
     // events/{eventId}: the feed, Create / Edit / Cancel Event, and Join /
     // Leave. Every signed-in student can read events. Only the organizer
     // (createdBy) can change an event's details; everyone else can only add
-    // or remove their own uid in attendeeIds. Events are cancelled, never
-    // deleted, so attendees still see them in My Events.
+    // or remove their own uid in attendeeIds. Cancelling keeps the event for
+    // its attendees; only the organizer can delete it for good.
     match /events/{eventId} {
 
       // The fields Create and Edit Event write, with sane values.
@@ -119,7 +119,9 @@ service cloud.firestore {
         && changed().hasOnly(['attendeeIds'])
         && (changed().size() == 0 || joinsSelf() || leavesSelf());
 
-      allow delete: if false;
+      // Only the organizer can delete their event. Anyone else gets
+      // permission-denied, which the app shows as a message.
+      allow delete: if signedIn() && isOrganizer();
     }
   }
 }

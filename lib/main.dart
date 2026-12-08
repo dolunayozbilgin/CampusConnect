@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/joined_events_provider.dart';
+import 'providers/profile_provider.dart';
 import 'screens/auth_gate.dart';
 import 'services/auth_service.dart';
+import 'services/profile_service.dart';
 import 'utils/app_colors.dart';
 
 Future<void> main() async {
@@ -22,6 +24,11 @@ Future<void> main() async {
           create: (_) => AuthProvider(FirebaseAuthService()),
         ),
         ChangeNotifierProvider(create: (_) => JoinedEventsProvider()),
+        // The profile follows whoever AuthProvider says is signed in.
+        ChangeNotifierProxyProvider<AuthProvider, ProfileProvider>(
+          create: (_) => ProfileProvider(FirestoreProfileService()),
+          update: (_, auth, profile) => profile!..updateUser(auth.user),
+        ),
       ],
       child: const MyApp(),
     ),

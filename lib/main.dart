@@ -1,12 +1,13 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
+import 'providers/joined_events_provider.dart';
 import 'screens/auth_gate.dart';
 import 'services/auth_service.dart';
 import 'utils/app_colors.dart';
-
 
 Future<void> main() async {
   // Firebase needs the Flutter bindings ready before it starts.
@@ -20,6 +21,7 @@ Future<void> main() async {
         ChangeNotifierProvider(
           create: (_) => AuthProvider(FirebaseAuthService()),
         ),
+        ChangeNotifierProvider(create: (_) => JoinedEventsProvider()),
       ],
       child: const MyApp(),
     ),

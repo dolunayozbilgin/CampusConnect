@@ -18,6 +18,7 @@ class FakeEventService implements EventService {
   final List<CampusEvent> created = [];
   final List<CampusEvent> updated = [];
   final List<String> cancelledIds = [];
+  final List<String> deletedIds = [];
   int _nextId = 0;
   int idRequests = 0;
 
@@ -69,6 +70,12 @@ class FakeEventService implements EventService {
   Future<void> cancelEvent(String eventId) async {
     await _gate();
     cancelledIds.add(eventId);
+  }
+
+  @override
+  Future<void> deleteEvent(String eventId) async {
+    await _gate();
+    deletedIds.add(eventId);
   }
 
   Future<void> _gate() async {

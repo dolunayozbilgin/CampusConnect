@@ -325,5 +325,17 @@ void main() {
       expect(saved.going, 1);
       expect(saved.isOrganizer, isTrue);
     });
+
+    test('a deleted event leaves the list', () async {
+      final service = SampleEventService(uid: 'me', host: 'Deniz');
+      final saved = await service.createEvent(
+        _myEvent.copyWith(title: 'Short lived'),
+      );
+      addTearDown(() => sampleEvents.remove(saved));
+
+      await service.deleteEvent(saved.id);
+
+      expect(sampleEvents.any((e) => e.id == saved.id), isFalse);
+    });
   });
 }

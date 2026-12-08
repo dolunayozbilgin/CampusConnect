@@ -8,6 +8,7 @@ import 'providers/joined_events_provider.dart';
 import 'providers/profile_provider.dart';
 import 'screens/auth_gate.dart';
 import 'services/auth_service.dart';
+import 'services/comment_service.dart';
 import 'services/profile_service.dart';
 import 'utils/app_colors.dart';
 
@@ -24,6 +25,9 @@ Future<void> main() async {
           create: (_) => AuthProvider(FirebaseAuthService()),
         ),
         ChangeNotifierProvider(create: (_) => JoinedEventsProvider()),
+        // One comment service for the whole app; each Discussion screen
+        // builds its own CommentsProvider on top of it.
+        Provider<CommentService>(create: (_) => FirestoreCommentService()),
         // The profile follows whoever AuthProvider says is signed in.
         ChangeNotifierProxyProvider<AuthProvider, ProfileProvider>(
           create: (_) => ProfileProvider(FirestoreProfileService()),

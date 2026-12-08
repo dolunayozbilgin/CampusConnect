@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/campus_event.dart';
+import '../providers/joined_events_provider.dart';
 import '../utils/app_colors.dart';
 import '../widgets/event_cover.dart';
 import '../widgets/event_date_tile.dart';
@@ -14,12 +16,10 @@ class EventDetailsScreen extends StatefulWidget {
   const EventDetailsScreen({
     super.key,
     required this.event,
-    this.initiallyJoined = false,
     this.banner,
   });
 
   final CampusEvent event;
-  final bool initiallyJoined;
   // Optional success banner to show on open, e.g. right after publishing.
   final SuccessBanner? banner;
 
@@ -28,7 +28,6 @@ class EventDetailsScreen extends StatefulWidget {
 }
 
 class _EventDetailsScreenState extends State<EventDetailsScreen> {
-  late bool _joined;
   late int _going;
   // Edit Event can hand back a changed copy, so keep our own reference.
   late CampusEvent _event;
@@ -37,7 +36,6 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    _joined = widget.initiallyJoined;
     _event = widget.event;
     _banner = widget.banner;
     _going = _event.going;
@@ -107,16 +105,22 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
   }
 
   void _toggleJoin() {
+    final provider = context.read<JoinedEventsProvider>();
+    final joined = !provider.isJoined(_event);
+    if (joined) {
+      provider.join(_event);
+    } else {
+      provider.leave(_event);
+    }
     setState(() {
-      _joined = !_joined;
-      _going += _joined ? 1 : -1;
+      _going += joined ? 1 : -1;
     });
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            _joined ? 'You joined ${_event.title}' : 'You left ${_event.title}',
+            joined ? 'You joined ${_event.title}' : 'You left ${_event.title}',
           ),
         ),
       );
@@ -125,6 +129,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final event = _event;
+    final joined = context.watch<JoinedEventsProvider>().isJoined(event);
 
     return Scaffold(
       appBar: AppBar(
@@ -281,7 +286,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                     builder: (_) => AttendeesScreen(
                       event: event,
                       going: _going,
-                      includesMe: _joined || event.isOrganizer,
+                      includesMe: joined || event.isOrganizer,
                     ),
                   ),
                 ),
@@ -340,7 +345,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                     ),
                   ],
                 )
-              : _joined
+              : joined
               ? OutlinedButton.icon(
                   onPressed: _confirmLeave,
                   icon: const Icon(Icons.check, size: 18),

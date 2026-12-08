@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/sample_profile.dart';
+import '../data/profile_options.dart';
 import '../models/user_profile.dart';
 import '../providers/profile_provider.dart';
 import '../utils/app_colors.dart';

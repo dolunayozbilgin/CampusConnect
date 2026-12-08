@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../data/sample_profile.dart';
 import '../models/user_profile.dart';
+import '../providers/profile_provider.dart';
 import '../utils/app_colors.dart';
 import '../widgets/interest_chip.dart';
 import '../widgets/outline_action_button.dart';
@@ -9,8 +11,9 @@ import '../widgets/profile_avatar.dart';
 import 'event_feed_screen.dart';
 
 // Form for changing photo, name, faculty, year, bio and interests. The
-// university email is read-only. Returns the updated profile to the
-// Profile screen with Navigator.pop.
+// university email is read-only. Save writes users/{uid} through
+// ProfileProvider; the Profile screen listens to the same provider, so it
+// shows the new values without being told.
 //
 // With onboarding: true the same form is the "Complete your profile" step
 // shown right after Sign up: Save profile or Skip both open the Event Feed.
@@ -34,11 +37,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _bioController;
-  late String _faculty;
+  // Null until chosen: a new account has no faculty yet.
+  String? _faculty;
   late int _year;
   late Set<String> _interests;
   bool _showInterestError = false;
   bool _saved = false;
+  // True while the save request is running.
+  bool _saving = false;
 
   @override
   void initState() {
@@ -47,8 +53,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final profile = widget.profile;
     _nameController = TextEditingController(text: profile.name);
     _bioController = TextEditingController(text: profile.bio);
-    _faculty = profile.faculty;
-    _year = profile.year;
+    // Only values from the option lists can go into the dropdowns.
+    _faculty = profileFaculties.contains(profile.faculty)
+        ? profile.faculty
+        : null;
+    _year = profileYears.contains(profile.year) ? profile.year : 1;
     _interests = {...profile.interests};
   }
 
@@ -90,7 +99,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final profile = widget.profile;
     return _nameController.text.trim() != profile.name ||
         _bioController.text.trim() != profile.bio ||
-        _faculty != profile.faculty ||
+        (_faculty ?? '') != profile.faculty ||
         _year != profile.year ||
         _interests.length != profile.interests.length ||
         !_interests.containsAll(profile.interests);
@@ -146,11 +155,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(content: Text('Photo upload comes with Firebase')),
+        const SnackBar(content: Text('Profile photos are not available yet')),
       );
   }
 
-  void _save() {
+  Future<void> _save() async {
     // validate() shows the error text under every invalid field.
     final fieldsOk = _formKey.currentState!.validate();
     setState(() => _showInterestError = _interests.isEmpty);
@@ -158,36 +167,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     final updated = widget.profile.copyWith(
       name: _nameController.text.trim(),
-      faculty: _faculty,
+      faculty: _faculty ?? '',
       year: _year,
       bio: _bioController.text.trim(),
       // Keep the order of the option list, not the order of taps.
       interests: profileInterests.where(_interests.contains).toList(),
     );
 
-    if (widget.onboarding) {
-      currentProfile = updated;
-      _openFeed();
+    // Read these before the await, because this screen may be gone after.
+    final messenger = ScaffoldMessenger.of(context);
+    final profiles = context.read<ProfileProvider>();
+
+    setState(() => _saving = true);
+    try {
+      await profiles.saveProfile(updated);
+    } on Exception {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not save your profile. Check your connection and try again.',
+            ),
+          ),
+        );
       return;
     }
+    if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Profile updated'),
-        content: const Text('Your changes have been saved.'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              setState(() => _saved = true);
-              Navigator.pop(context, updated);
-            },
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
+    setState(() {
+      _saving = false;
+      _saved = true;
+    });
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Profile saved')));
+    if (widget.onboarding) {
+      _openFeed();
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -287,6 +308,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             DropdownButtonFormField<String>(
                               initialValue: _faculty,
                               isExpanded: true,
+                              hint: const Text('Choose'),
+                              validator: (value) =>
+                                  value == null ? 'Choose your faculty' : null,
                               items: [
                                 for (final faculty in profileFaculties)
                                   DropdownMenuItem(
@@ -394,11 +418,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 Expanded(
                   flex: 2,
                   child: FilledButton(
-                    onPressed: _save,
+                    // Disabled while saving so one tap saves once.
+                    onPressed: _saving ? null : _save,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(46),
                     ),
-                    child: const Text('Save profile'),
+                    child: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Save profile'),
                   ),
                 ),
               ],

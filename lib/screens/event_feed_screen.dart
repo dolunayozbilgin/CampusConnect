@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/sample_events.dart';
 import '../models/campus_event.dart';
 import '../models/event_filters.dart';
+import '../providers/events_provider.dart';
 import '../utils/app_colors.dart';
 import '../widgets/attendee_initials.dart';
 import '../widgets/event_cover.dart';
@@ -43,9 +44,9 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
     super.dispose();
   }
 
-  List<CampusEvent> get _visible {
+  List<CampusEvent> _visible(List<CampusEvent> all) {
     final query = _query.trim().toLowerCase();
-    return sampleEvents.where((event) {
+    return all.where((event) {
       // Cancelled events only show up in My Events.
       if (event.isCancelled) return false;
       final categoryOk = _category == 'All' || event.category == _category;
@@ -79,6 +80,15 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The feed owns its EventsProvider for now; it can move to main.dart
+    // once other screens need the event list too.
+    return ChangeNotifierProvider(
+      create: (_) => EventsProvider(),
+      child: _buildPage(),
+    );
+  }
+
+  Widget _buildPage() {
     // Keep the feed phone-width on a desktop window so cards and covers
     // don't stretch into a thin strip.
     return Align(
@@ -122,10 +132,18 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
   }
 
   Widget _buildFeed() {
-    final events = _visible;
-    final countLabel = events.length == 1
-        ? '1 event'
-        : '${events.length} events';
+    return Consumer<EventsProvider>(
+      builder: (context, provider, _) => _buildFeedContent(provider),
+    );
+  }
+
+  Widget _buildFeedContent(EventsProvider provider) {
+    final events = _visible(provider.events);
+    final countLabel = provider.isLoading
+        ? ''
+        : events.length == 1
+            ? '1 event'
+            : '${events.length} events';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -230,7 +248,13 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
           ),
         ),
         Expanded(
-          child: events.isEmpty
+          child: provider.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : provider.error != null
+              ? _FeedError(message: provider.error!, onRetry: provider.retry)
+              : provider.events.isEmpty
+              ? const _NoEventsYet()
+              : events.isEmpty
               ? _EmptyFeed(onClear: _clearFilters)
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -255,6 +279,62 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+class _NoEventsYet extends StatelessWidget {
+  const _NoEventsYet();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.event_busy_outlined, size: 28, color: AppColors.textHint),
+          SizedBox(height: 12),
+          Text(
+            'No events yet',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'New campus events will show up here.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedError extends StatelessWidget {
+  const _FeedError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.error_outline, size: 28, color: AppColors.error),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        ],
+      ),
     );
   }
 }

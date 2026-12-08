@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _openFilters(WidgetTester tester) async {
   await tester.pumpWidget(const MaterialApp(home: EventFeedScreen()));
+  await tester.pump();
   await tester.tap(find.byTooltip('Filters'));
   await tester.pumpAndSettle();
 }

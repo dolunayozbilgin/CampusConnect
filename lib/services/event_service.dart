@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import '../data/sample_events.dart';
 import '../models/campus_event.dart';
 
@@ -8,7 +6,7 @@ import '../models/campus_event.dart';
 // will read the 'events' collection from Firestore instead.
 class EventService {
   Stream<List<CampusEvent>> streamEvents() async* {
-    await Future.delayed(const Duration(milliseconds: 300));
-    yield List.of(sampleEvents);
+    // Same list object, so events added by Create Event show up after a redraw.
+    yield sampleEvents;
   }
 }

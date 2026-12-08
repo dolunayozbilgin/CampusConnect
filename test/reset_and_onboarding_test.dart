@@ -1,13 +1,15 @@
-import 'package:campusconnect/data/sample_profile.dart';
 import 'package:campusconnect/screens/login_screen.dart';
 import 'package:campusconnect/screens/sign_up_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth_service.dart';
+import 'support/fake_profile_service.dart';
 
-Future<void> _signUp(WidgetTester tester) async {
-  await tester.pumpWidget(authTestApp(home: const SignUpScreen()));
+Future<void> _signUp(WidgetTester tester, {FakeProfileService? profiles}) async {
+  await tester.pumpWidget(
+    authTestApp(home: const SignUpScreen(), profileService: profiles),
+  );
 
   final fields = find.byType(TextFormField);
   await tester.enterText(fields.at(0), 'Deniz Yilmaz');
@@ -84,21 +86,41 @@ void main() {
     expect(find.text('Event Feed'), findsOneWidget);
   });
 
+  testWidgets('sign up creates the users document for the new account', (
+    tester,
+  ) async {
+    final profiles = FakeProfileService();
+    await _signUp(tester, profiles: profiles);
+
+    final created = profiles.created.single;
+    expect(created.uid, 'test-uid');
+    expect(created.name, 'Deniz Yilmaz');
+    expect(created.email, 'deniz@university.edu');
+  });
+
   testWidgets('saving Complete your profile needs an interest', (tester) async {
-    addTearDown(() => currentProfile = sampleProfile);
-    await _signUp(tester);
+    final profiles = FakeProfileService();
+    await _signUp(tester, profiles: profiles);
 
     await tester.tap(find.text('Save profile'));
     await tester.pump();
     expect(find.text('Select at least one interest'), findsOneWidget);
+    expect(find.text('Choose your faculty'), findsOneWidget);
 
+    await tester.tap(find.text('Choose'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Science').last);
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Sports'));
     await tester.tap(find.text('Sports'));
     await tester.tap(find.text('Save profile'));
     await tester.pumpAndSettle();
 
     expect(find.text('Event Feed'), findsOneWidget);
-    expect(currentProfile.name, 'Deniz Yilmaz');
-    expect(currentProfile.interests, ['Sports']);
+    final saved = profiles.saved.single;
+    expect(saved.uid, 'test-uid');
+    expect(saved.name, 'Deniz Yilmaz');
+    expect(saved.faculty, 'Science');
+    expect(saved.interests, ['Sports']);
   });
 }

@@ -32,10 +32,11 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
     setState(() {
       _comments.add(
         EventComment(
-          author: 'You',
+          id: DateTime.now().toIso8601String(),
           text: _commentController.text.trim(),
-          time: DateTime.now(),
-          isMine: true,
+          authorId: 'me',
+          authorName: 'You',
+          createdAt: DateTime.now(),
         ),
       );
       _commentController.clear();
@@ -121,7 +122,7 @@ class _DiscussionScreenState extends State<DiscussionScreen> {
                   for (final comment in _comments) ...[
                     _CommentCard(
                       comment: comment,
-                      onDelete: comment.isMine ? () => _delete(comment) : null,
+                      onDelete: comment.isBy('me') ? () => _delete(comment) : null,
                     ),
                     const SizedBox(height: 10),
                   ],
@@ -197,21 +198,21 @@ class _CommentCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              InitialsAvatar(name: comment.author, radius: 16),
+              InitialsAvatar(name: comment.authorName, radius: 16),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      comment.author,
+                      comment.authorName,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
-                      formatShortDayTime(comment.time),
+                      formatShortDayTime(comment.createdAt ?? DateTime.now()),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,

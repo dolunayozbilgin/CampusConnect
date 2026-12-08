@@ -22,26 +22,34 @@ const List<Student> sampleStudents = [
 final Map<String, List<EventComment>> sampleComments = {
   'photo-walk': [
     EventComment(
-      author: 'Dolunay Özbilgin',
+      id: 'sample-1',
+      authorId: '',
+      authorName: 'Dolunay Özbilgin',
       text: 'Meet at North Gate at 16:00. Bring a camera or your phone!',
-      time: DateTime(2026, 11, 16, 10, 30),
+      createdAt: DateTime(2026, 11, 16, 10, 30),
     ),
     EventComment(
-      author: 'Emre Aksoy',
+      id: 'sample-2',
+      authorId: '',
+      authorName: 'Emre Aksoy',
       text: 'Is this suitable for beginners?',
-      time: DateTime(2026, 11, 16, 11, 5),
+      createdAt: DateTime(2026, 11, 16, 11, 5),
     ),
     EventComment(
-      author: 'Karya Sert',
+      id: 'sample-3',
+      authorId: '',
+      authorName: 'Karya Sert',
       text: 'Yes! I am joining with just my phone.',
-      time: DateTime(2026, 11, 16, 11, 12),
+      createdAt: DateTime(2026, 11, 16, 11, 12),
     ),
   ],
   'film-night': [
     EventComment(
-      author: 'Senih Kırmaç',
+      id: 'sample-4',
+      authorId: '',
+      authorName: 'Senih Kırmaç',
       text: 'Which film are we watching?',
-      time: DateTime(2026, 11, 15, 18, 40),
+      createdAt: DateTime(2026, 11, 15, 18, 40),
     ),
   ],
 };

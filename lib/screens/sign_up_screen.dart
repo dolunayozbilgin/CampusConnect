@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/app_user.dart';
 import '../models/user_profile.dart';
 import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../services/auth_failure.dart';
 import '../utils/app_colors.dart';
 import '../widgets/auth_error_banner.dart';
@@ -77,16 +79,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   // Name and email come from this form; the rest is filled in on
   // Complete your profile (or skipped).
-  void _openCompleteProfile() {
-    final profile = UserProfile(
-      uid: '',
-      name: _nameController.text.trim(),
-      email: _emailController.text.trim(),
-      faculty: 'Engineering',
-      year: 1,
-      bio: '',
-      interests: const [],
-    );
+  void _openCompleteProfile(UserProfile profile) {
     // Keep the first route underneath. The account is already signed in by
     // now, so that route is the event feed and Back returns there.
     Navigator.pushAndRemoveUntil(
@@ -106,8 +99,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
       _submitting = true;
       _error = null;
     });
+    // Read both providers before the awaits below.
+    final auth = context.read<AuthProvider>();
+    final profiles = context.read<ProfileProvider>();
+
+    final AppUser user;
     try {
-      await context.read<AuthProvider>().signUp(
+      user = await auth.signUp(
         name: _nameController.text,
         email: _emailController.text,
         password: _passwordController.text,
@@ -120,12 +118,35 @@ class _SignUpScreenState extends State<SignUpScreen> {
       });
       return;
     }
+
+    // Every account gets a users/{uid} document with its name and email.
+    final profile = UserProfile.newUser(
+      uid: user.uid,
+      name: _nameController.text,
+      email: user.email.isEmpty ? _emailController.text : user.email,
+    );
+    var profileSaved = true;
+    try {
+      await profiles.createProfile(profile);
+    } on Exception {
+      // The account already exists, so sign up still succeeded. Complete
+      // your profile writes the same document again when it is saved.
+      profileSaved = false;
+    }
+
     if (!mounted) return;
     setState(() => _submitting = false);
-    _showAccountCreated();
+    if (!profileSaved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Account created, but your profile was not saved yet.'),
+        ),
+      );
+    }
+    _showAccountCreated(profile);
   }
 
-  void _showAccountCreated() {
+  void _showAccountCreated(UserProfile profile) {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -137,7 +158,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              _openCompleteProfile();
+              _openCompleteProfile(profile);
             },
             child: const Text('OK'),
           ),

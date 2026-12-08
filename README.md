@@ -100,3 +100,35 @@ password (enable the **Email/Password** provider in the Firebase console).
 
 The data in the rest of the app is still placeholder data until each screen is
 connected to Cloud Firestore in the other Step 3 branches.
+
+## Profile and Discussion data
+
+Firestore layout used by these screens:
+
+| Path | Fields | Written by |
+| --- | --- | --- |
+| `users/{uid}` | `name`, `email`, `major`, `year`, `bio`, `interests`, `createdAt` | Sign up (creates), Edit profile and Complete your profile (update) |
+| `events/{eventId}/comments/{commentId}` | `text`, `authorId`, `authorName`, `createdAt` | Discussion (add, delete own) |
+
+The document id of `users/{uid}` is the Firebase Authentication uid, so each
+profile belongs to exactly one account. `major` is shown as Faculty on screen.
+
+- **Models:** `lib/models/user_profile.dart` and `lib/models/event_comment.dart`
+  convert to and from Firestore maps with `fromMap` / `toMap`. Missing or
+  wrong fields fall back to empty values instead of crashing.
+- **Services:** `lib/services/profile_service.dart` and
+  `lib/services/comment_service.dart` are the only files that touch Firestore
+  for this data. Writes time out after 10 seconds so a bad connection shows an
+  error instead of an endless spinner.
+- **State:** `ProfileProvider` follows the signed-in user from `AuthProvider`
+  and listens to their `users/{uid}` document, so a saved edit shows up on the
+  Profile tab and in new comments right away. Each Discussion screen creates a
+  `CommentsProvider` that listens to the event's comments; Event Details shows
+  the same live count.
+- **Screens:** Profile and Discussion show a loading indicator, an empty
+  message and an error message with **Try again**. Saving a profile, posting
+  and deleting a comment show a SnackBar.
+- **Security rules:** `firestore.rules` lets signed-in users read profiles and
+  comments, write only their own profile, post comments only under their own
+  uid and delete only their own comments. Paste the file into
+  **Firestore Database > Rules** in the Firebase console and publish it.

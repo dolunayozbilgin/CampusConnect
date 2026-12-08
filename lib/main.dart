@@ -30,6 +30,9 @@ Future<void> main() async {
         Provider<CommentService>(create: (_) => FirestoreCommentService()),
         // The profile follows whoever AuthProvider says is signed in.
         ChangeNotifierProxyProvider<AuthProvider, ProfileProvider>(
+          // Not lazy, so the profile is already loading when someone signs
+          // in, before they open the Profile tab or post a comment.
+          lazy: false,
           create: (_) => ProfileProvider(FirestoreProfileService()),
           update: (_, auth, profile) => profile!..updateUser(auth.user),
         ),

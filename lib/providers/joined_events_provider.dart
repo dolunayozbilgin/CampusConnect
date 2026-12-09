@@ -56,6 +56,13 @@ class JoinedEventsProvider extends ChangeNotifier {
     await _service.leave(eventId: event.id, uid: uid);
   }
 
+  // Starts listening again after a loading error, e.g. once the connection
+  // is back. Forgetting the uid makes _onUserChanged subscribe from scratch.
+  void retry() {
+    _uid = null;
+    _onUserChanged();
+  }
+
   void _onUserChanged() {
     final uid = _auth.user?.uid;
     if (uid == _uid) return;

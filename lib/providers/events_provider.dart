@@ -6,7 +6,8 @@ import '../models/campus_event.dart';
 import '../services/event_service.dart';
 
 class EventsProvider extends ChangeNotifier {
-  EventsProvider({EventService? service}) : _service = service ?? EventService() {
+  EventsProvider({EventService? service})
+    : _service = service ?? SampleEventService() {
     _listen();
   }
 

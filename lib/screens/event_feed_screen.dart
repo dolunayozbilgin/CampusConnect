@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/campus_event.dart';
 import '../models/event_filters.dart';
 import '../providers/events_provider.dart';
+import '../services/event_service.dart';
 import '../utils/app_colors.dart';
 import '../widgets/attendee_initials.dart';
 import '../widgets/event_cover.dart';
@@ -80,10 +81,12 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // The feed owns its EventsProvider for now; it can move to main.dart
-    // once other screens need the event list too.
+    // main.dart provides the Firestore service. Tests build the feed without
+    // it, so they fall back to the sample events.
     return ChangeNotifierProvider(
-      create: (_) => EventsProvider(),
+      create: (context) => EventsProvider(
+        service: Provider.of<EventService?>(context, listen: false),
+      ),
       child: _buildPage(),
     );
   }

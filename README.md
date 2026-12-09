@@ -84,9 +84,9 @@ Flutter plugins need symbolic links on Windows. If `flutter pub get` or
 
 ### Sample events
 
-On a debug run the app checks the `events` collection. If it is empty, the
-sample events from `lib/data/sample_events.dart` are written there once, so the
-feed is not empty on a fresh Firebase project.
+On a debug run, when the feed opens after sign in, the app checks the `events`
+collection. If it is empty, the sample events from `lib/data/sample_events.dart`
+are written there once, so the feed is not empty on a fresh Firebase project.
 
 ## Authentication
 

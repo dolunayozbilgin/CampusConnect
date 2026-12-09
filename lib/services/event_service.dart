@@ -8,6 +8,9 @@ import '../models/campus_event.dart';
 abstract class EventService {
   // Every event, sorted by start time. Emits again whenever Firestore changes.
   Stream<List<CampusEvent>> streamEvents();
+
+  // Puts the sample events into an empty data source (used while developing).
+  Future<void> seedSampleEvents();
 }
 
 class FirestoreEventService implements EventService {
@@ -30,6 +33,7 @@ class FirestoreEventService implements EventService {
 
   // Fills an empty 'events' collection with the sample events, so the feed
   // has something to show on a fresh Firebase project.
+  @override
   Future<void> seedSampleEvents() async {
     final existing = await _db.collection('events').limit(1).get();
     if (existing.docs.isNotEmpty) return;
@@ -51,4 +55,7 @@ class SampleEventService implements EventService {
   Stream<List<CampusEvent>> streamEvents() async* {
     yield sampleEvents;
   }
+
+  @override
+  Future<void> seedSampleEvents() async {}
 }

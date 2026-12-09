@@ -1,32 +1,88 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
-import '../data/sample_events.dart';
 import '../models/campus_event.dart';
+import '../services/attendance_service.dart';
+import 'auth_provider.dart';
 
+// The events the signed-in student has joined, shared by Event Details and
+// My Events. The list comes from Firestore, so it is the same on every device
+// and changes as soon as the user joins or leaves.
 class JoinedEventsProvider extends ChangeNotifier {
-  // Placeholder until joined events come from Firestore.
-  final List<CampusEvent> _events = sampleEvents
-      .where((event) => event.initials.contains('EA'))
-      .toList();
+  JoinedEventsProvider(this._auth, this._service) {
+    // Follow the signed-in user: load their events after login and clear
+    // the list after logout, so the next account never sees the old one.
+    _auth.addListener(_onUserChanged);
+    _onUserChanged();
+  }
+
+  final AuthProvider _auth;
+  final AttendanceService _service;
+  StreamSubscription<List<CampusEvent>>? _subscription;
+
+  String? _uid;
+  List<CampusEvent> _events = [];
+  bool _loading = false;
+  String? _error;
 
   List<CampusEvent> get events => List.unmodifiable(_events);
+  bool get isLoading => _loading;
+  String? get error => _error;
 
   bool isJoined(CampusEvent event) {
     return _events.any((e) => e.id == event.id);
   }
 
-  void join(CampusEvent event, {int? index}) {
-    if (isJoined(event)) return;
-    if (index != null && index <= _events.length) {
-      _events.insert(index, event);
-    } else {
-      _events.add(event);
+  // Both throw an AttendanceFailure, so the screen can show the message.
+  // There is no need to change the list here: Firestore sends the new list
+  // through the stream right after the write.
+  Future<void> join(CampusEvent event) async {
+    final uid = _uid;
+    if (uid == null) return;
+    await _service.join(eventId: event.id, uid: uid);
+  }
+
+  Future<void> leave(CampusEvent event) async {
+    final uid = _uid;
+    if (uid == null) return;
+    await _service.leave(eventId: event.id, uid: uid);
+  }
+
+  void _onUserChanged() {
+    final uid = _auth.user?.uid;
+    if (uid == _uid) return;
+    _uid = uid;
+
+    _subscription?.cancel();
+    _events = [];
+    _error = null;
+    _loading = uid != null;
+
+    if (uid != null) {
+      _subscription = _service
+          .joinedEvents(uid)
+          .listen(
+            (events) {
+              _events = events;
+              _loading = false;
+              _error = null;
+              notifyListeners();
+            },
+            onError: (Object _) {
+              _loading = false;
+              _error = 'Could not load your events. Please try again.';
+              notifyListeners();
+            },
+          );
     }
     notifyListeners();
   }
 
-  void leave(CampusEvent event) {
-    _events.removeWhere((e) => e.id == event.id);
-    notifyListeners();
+  @override
+  void dispose() {
+    _auth.removeListener(_onUserChanged);
+    _subscription?.cancel();
+    super.dispose();
   }
 }

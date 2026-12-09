@@ -43,7 +43,8 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
               : ListView.separated(
                   padding: AppSpacing.listPadding,
                   itemCount: events.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     return _MyEventCard(
                       event: events[index],
@@ -96,7 +97,8 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
           content: Text('Left ${event.title}'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => provider.join(event, index: index),
+            // The list is sorted by date, so the event returns to its place.
+            onPressed: () => provider.join(event),
           ),
         ),
       );

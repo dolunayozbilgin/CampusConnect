@@ -6,6 +6,7 @@ import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/joined_events_provider.dart';
 import 'screens/auth_gate.dart';
+import 'services/attendance_service.dart';
 import 'services/auth_service.dart';
 import 'utils/app_colors.dart';
 
@@ -21,7 +22,13 @@ Future<void> main() async {
         ChangeNotifierProvider(
           create: (_) => AuthProvider(FirebaseAuthService()),
         ),
-        ChangeNotifierProvider(create: (_) => JoinedEventsProvider()),
+        // Below AuthProvider, because it needs to know who is signed in.
+        ChangeNotifierProvider(
+          create: (context) => JoinedEventsProvider(
+            context.read<AuthProvider>(),
+            FirestoreAttendanceService(),
+          ),
+        ),
       ],
       child: const MyApp(),
     ),

@@ -315,7 +315,9 @@ class _CommentCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      formatShortDayTime(comment.createdAt ?? DateTime.now()),
+                      comment.createdAt == null
+                          ? 'Just now'
+                          : formatShortDayTime(comment.createdAt!),
                       style: const TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,

@@ -38,14 +38,11 @@ class FirestoreCommentService implements CommentService {
   @override
   Stream<List<EventComment>> watchComments(String eventId) {
     return _comments(eventId).orderBy('createdAt').snapshots().map((snapshot) {
-      return snapshot.docs.map((doc) {
-        // A new comment has no server time for a moment. "estimate" fills in
-        // the local time instead of null, so it shows up right away.
-        final data = doc.data(
-          serverTimestampBehavior: ServerTimestampBehavior.estimate,
-        );
-        return EventComment.fromMap(doc.id, data);
-      }).toList();
+      // A comment just posted from this phone has no server time for a
+      // moment; its createdAt is null until Firestore fills it in.
+      return snapshot.docs
+          .map((doc) => EventComment.fromMap(doc.id, doc.data()))
+          .toList();
     });
   }
 

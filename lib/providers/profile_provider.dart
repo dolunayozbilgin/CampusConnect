@@ -20,20 +20,26 @@ class ProfileProvider extends ChangeNotifier {
   UserProfile? _profile;
   bool _loading = false;
   String? _error;
+  bool _disposed = false;
 
   UserProfile? get profile => _profile;
-  bool get isLoading => _loading;
+  // Also true before the signed-in user is known, so the Profile tab shows a
+  // spinner instead of flashing "not set up yet" while the session restores.
+  bool get isLoading => _loading || _uid == null;
   // A message ready to show when the profile could not be loaded.
   String? get error => _error;
 
   // Called by the ProxyProvider in main() every time AuthProvider changes.
-  // It must not call notifyListeners, because it runs during a build; the
-  // first stream event notifies instead.
+  // It runs during a build, so listeners are told right after it instead of
+  // inside it.
   void updateUser(AppUser? user) {
     final uid = user?.uid;
     if (uid == _uid) return;
     _uid = uid;
     _listen();
+    scheduleMicrotask(() {
+      if (!_disposed) notifyListeners();
+    });
   }
 
   // Try again after a failed load.
@@ -84,6 +90,7 @@ class ProfileProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _subscription?.cancel();
     super.dispose();
   }

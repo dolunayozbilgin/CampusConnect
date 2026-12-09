@@ -6,8 +6,10 @@ import '../models/campus_event.dart';
 import '../services/event_service.dart';
 
 class EventsProvider extends ChangeNotifier {
-  EventsProvider({EventService? service}) : _service = service ?? EventService() {
+  EventsProvider({EventService? service})
+    : _service = service ?? SampleEventService() {
     _listen();
+    _seedIfEmpty();
   }
 
   final EventService _service;
@@ -32,6 +34,16 @@ class EventsProvider extends ChangeNotifier {
         notifyListeners();
       },
     );
+  }
+
+  // The feed only opens after sign in, so Firestore rules allow this write.
+  Future<void> _seedIfEmpty() async {
+    if (!kDebugMode) return;
+    try {
+      await _service.seedSampleEvents();
+    } catch (e) {
+      debugPrint('Seeding skipped: $e');
+    }
   }
 
   void retry() {

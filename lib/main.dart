@@ -8,6 +8,7 @@ import 'providers/joined_events_provider.dart';
 import 'screens/auth_gate.dart';
 import 'services/attendance_service.dart';
 import 'services/auth_service.dart';
+import 'services/event_service.dart';
 import 'utils/app_colors.dart';
 
 Future<void> main() async {
@@ -29,6 +30,8 @@ Future<void> main() async {
             FirestoreAttendanceService(),
           ),
         ),
+        // The feed reads its events from Firestore through this service.
+        Provider<EventService>(create: (_) => FirestoreEventService()),
       ],
       child: const MyApp(),
     ),

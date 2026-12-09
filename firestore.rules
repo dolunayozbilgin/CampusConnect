@@ -1,0 +1,97 @@
+rules_version = '2';
+
+// Cloud Firestore security rules for CampusConnect.
+// Paste into Firebase console > Firestore Database > Rules, then Publish.
+// Each member adds the rules for the collections they own below.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // events/{eventId}: the feed, Create / Edit / Cancel Event, and Join /
+    // Leave. Every signed-in student can read events. Only the organizer
+    // (createdBy) can change an event's details; everyone else can only add
+    // or remove their own uid in attendeeIds. Events are cancelled, never
+    // deleted, so attendees still see them in My Events.
+    match /events/{eventId} {
+
+      // The fields Create and Edit Event write, with sane values.
+      function validDetails(data) {
+        return data.title is string
+          && data.title.size() > 0
+          && data.title.size() <= 100
+          && data.description is string
+          && data.description.size() <= 2000
+          && data.category is string
+          && data.location is string
+          && data.start is timestamp
+          && data.end is timestamp
+          && data.end > data.start
+          && data.capacity is int
+          && data.capacity >= 1
+          && data.attendeeIds is list
+          && data.attendeeIds.size() <= data.capacity;
+      }
+
+      function isOrganizer() {
+        return resource.data.createdBy == request.auth.uid;
+      }
+
+      function changed() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      // Join: the list grows by exactly the signed-in user, while there is
+      // room and the event is not cancelled.
+      function joinsSelf() {
+        let before = resource.data.attendeeIds;
+        let after = request.resource.data.attendeeIds;
+        return !(request.auth.uid in before)
+          && after.toSet() == before.toSet().union([request.auth.uid].toSet())
+          && after.size() == before.size() + 1
+          && after.size() <= resource.data.capacity
+          && resource.data.isCancelled != true;
+      }
+
+      // Leave: the list shrinks by exactly the signed-in user.
+      function leavesSelf() {
+        let before = resource.data.attendeeIds;
+        let after = request.resource.data.attendeeIds;
+        return request.auth.uid in before
+          && after.toSet() == before.toSet().difference([request.auth.uid].toSet())
+          && after.size() == before.size() - 1;
+      }
+
+      allow read: if signedIn();
+
+      // A new event belongs to whoever creates it, and they are its first
+      // attendee. Nobody can create an event in someone else's name.
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.attendeeIds == [request.auth.uid]
+        && request.resource.data.isCancelled == false
+        && validDetails(request.resource.data);
+
+      // The organizer edits details or cancels. Ownership, the creation time
+      // and the attendee list cannot be changed this way, and a cancelled
+      // event cannot be brought back.
+      allow update: if signedIn()
+        && isOrganizer()
+        && !changed().hasAny(['createdBy', 'createdAt', 'attendeeIds'])
+        && !(resource.data.isCancelled == true
+             && request.resource.data.isCancelled != true)
+        && validDetails(request.resource.data);
+
+      // Anyone signed in joins or leaves for themselves, touching nothing
+      // but attendeeIds. Leaving an event you are not in changes nothing,
+      // so it is allowed too.
+      allow update: if signedIn()
+        && changed().hasOnly(['attendeeIds'])
+        && (changed().size() == 0 || joinsSelf() || leavesSelf());
+
+      allow delete: if false;
+    }
+  }
+}

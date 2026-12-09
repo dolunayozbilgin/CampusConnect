@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/campus_event.dart';
+
 // A join or leave problem, already worded for the person using the app.
 class AttendanceFailure implements Exception {
   const AttendanceFailure(this.message);
@@ -13,6 +15,10 @@ class AttendanceFailure implements Exception {
 // Joining and leaving events. Screens and providers depend on this class,
 // not on Firestore, so tests can swap in a fake.
 abstract class AttendanceService {
+  // The events this user has joined, sorted by date. Emits again whenever
+  // one of them changes in Firestore.
+  Stream<List<CampusEvent>> joinedEvents(String uid);
+
   // These throw an AttendanceFailure with a message that is ready to show.
   Future<void> join({required String eventId, required String uid});
 
@@ -27,6 +33,23 @@ class FirestoreAttendanceService implements AttendanceService {
 
   DocumentReference<Map<String, dynamic>> _event(String eventId) {
     return _db.collection('events').doc(eventId);
+  }
+
+  @override
+  Stream<List<CampusEvent>> joinedEvents(String uid) {
+    return _db
+        .collection('events')
+        .where('attendeeIds', arrayContains: uid)
+        .snapshots()
+        .map((query) {
+          final events = query.docs
+              .map((doc) => CampusEvent.fromMap(doc.id, doc.data(), uid: uid))
+              .toList();
+          // Sorted here instead of with orderBy, because orderBy together
+          // with arrayContains would need an extra Firestore index.
+          events.sort((a, b) => a.start.compareTo(b.start));
+          return events;
+        });
   }
 
   @override

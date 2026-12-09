@@ -4,8 +4,10 @@ import 'package:campusconnect/screens/sign_up_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/fake_auth_service.dart';
+
 Future<void> _signUp(WidgetTester tester) async {
-  await tester.pumpWidget(const MaterialApp(home: SignUpScreen()));
+  await tester.pumpWidget(authTestApp(home: const SignUpScreen()));
 
   final fields = find.byType(TextFormField);
   await tester.enterText(fields.at(0), 'Deniz Yilmaz');
@@ -25,7 +27,7 @@ void main() {
   testWidgets('forgot password opens Reset password and validates', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    await tester.pumpWidget(authTestApp(home: const LoginScreen()));
 
     final forgot = find.text('Forgot password?');
     await tester.ensureVisible(forgot);
@@ -41,7 +43,7 @@ void main() {
   testWidgets('a valid reset shows a neutral message and returns to Login', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+    await tester.pumpWidget(authTestApp(home: const LoginScreen()));
     final forgot = find.text('Forgot password?');
     await tester.ensureVisible(forgot);
     await tester.tap(forgot);

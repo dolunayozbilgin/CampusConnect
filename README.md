@@ -45,4 +45,58 @@ To run the widget tests:
 flutter test
 ```
 
-Login and sign up are UI-only in this step: any valid-looking input opens the event feed. All data is placeholder data until Firebase is added in Step 3.
+## Firebase setup
+
+The app uses one Firebase project for Authentication and Cloud Firestore. The
+Firebase files the app needs are in the repository, so you normally only run
+`flutter pub get` and `flutter run`:
+
+- `lib/firebase_options.dart`
+- `android/app/google-services.json`
+- `ios/Runner/GoogleService-Info.plist`
+
+Do not commit service account files or private keys. Test account credentials
+are in the submission PDF, not in this repository.
+
+### First-time setup of the Firebase project (once, by the project owner)
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com/)
+   and register an Android app and an iOS app with the id
+   `edu.sabanciuniv.campusconnect`.
+2. In **Authentication > Sign-in method**, enable **Email/Password**.
+3. In **Firestore Database**, create a database. Each member adds the
+   security rules for the collections they own.
+4. Install the tools and generate the config from the project root:
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   dart pub global activate flutterfire_cli
+   flutterfire configure
+   ```
+   Choose the project, select Android and iOS, and commit the generated files
+   listed above.
+
+### Running on Windows
+
+Flutter plugins need symbolic links on Windows. If `flutter pub get` or
+`flutter run` says "Building with plugins requires symlink support", turn on
+**Developer Mode** (`start ms-settings:developers`) and run it again.
+
+## Authentication
+
+Sign up, log in and log out use Firebase Authentication with email and
+password (enable the **Email/Password** provider in the Firebase console).
+
+- `lib/services/auth_service.dart` is the only file that talks to
+  `FirebaseAuth`. It returns an `AppUser` and turns Firebase errors into
+  readable messages (wrong password, email already in use, weak password, no
+  connection, too many attempts).
+- `lib/providers/auth_provider.dart` keeps the signed-in user for the whole
+  app with Provider.
+- `lib/screens/auth_gate.dart` is the first screen: a loading indicator while
+  the saved session is checked, then the event feed for a signed-in user and
+  Login otherwise. A user who reopens the app stays signed in, and after
+  logout Back cannot return to the app.
+
+The data in the rest of the app is still placeholder data until each screen is
+connected to Cloud Firestore in the other Step 3 branches.

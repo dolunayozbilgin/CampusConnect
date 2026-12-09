@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../data/sample_profile.dart';
 import '../models/user_profile.dart';
+import '../providers/auth_provider.dart';
+import '../services/auth_failure.dart';
 import '../utils/app_colors.dart';
 import '../widgets/interest_chip.dart';
 import '../widgets/outline_action_button.dart';
 import '../widgets/profile_avatar.dart';
+import 'auth_gate.dart';
 import 'edit_profile_screen.dart';
-import 'login_screen.dart';
 
 // Shown inside the "Profile" tab of the bottom navigation, so it has no
 // Scaffold of its own.
@@ -47,17 +50,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              // Clear the whole stack so Back can't return to the app.
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (route) => false,
-              );
+              _logOut();
             },
             style: TextButton.styleFrom(foregroundColor: AppColors.error),
             child: const Text('Log out'),
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _logOut() async {
+    // Grab these before the await, because this screen is gone afterwards.
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final auth = context.read<AuthProvider>();
+
+    try {
+      await auth.signOut();
+    } on AuthFailure catch (failure) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(failure.message)));
+      return;
+    }
+
+    // Clear the whole stack so Back can't return to the app. AuthGate sees
+    // that nobody is signed in and shows Login.
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AuthGate()),
+      (route) => false,
     );
   }
 

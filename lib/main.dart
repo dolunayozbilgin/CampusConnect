@@ -1,14 +1,28 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import 'firebase_options.dart';
+import 'providers/auth_provider.dart';
 import 'providers/joined_events_provider.dart';
-import 'screens/login_screen.dart';
+import 'screens/auth_gate.dart';
+import 'services/auth_service.dart';
 import 'utils/app_colors.dart';
 
-
-void main() {
+Future<void> main() async {
+  // Firebase needs the Flutter bindings ready before it starts.
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(
-    ChangeNotifierProvider(
-      create: (_) => JoinedEventsProvider(),
+    // Shared state lives above MaterialApp so every screen and route can
+    // reach it. Other providers are added to this list.
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => AuthProvider(FirebaseAuthService()),
+        ),
+        ChangeNotifierProvider(create: (_) => JoinedEventsProvider()),
+      ],
       child: const MyApp(),
     ),
   );
@@ -80,7 +94,8 @@ class MyApp extends StatelessWidget {
         ),
       ),
 
-      home: const LoginScreen(),
+      // Login or the event feed, depending on whether someone is signed in.
+      home: const AuthGate(),
     );
   }
 }

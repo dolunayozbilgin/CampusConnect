@@ -82,4 +82,21 @@ Flutter plugins need symbolic links on Windows. If `flutter pub get` or
 `flutter run` says "Building with plugins requires symlink support", turn on
 **Developer Mode** (`start ms-settings:developers`) and run it again.
 
-Login and sign up are UI-only in this step: any valid-looking input opens the event feed. All data is placeholder data until Firebase is added in Step 3.
+## Authentication
+
+Sign up, log in and log out use Firebase Authentication with email and
+password (enable the **Email/Password** provider in the Firebase console).
+
+- `lib/services/auth_service.dart` is the only file that talks to
+  `FirebaseAuth`. It returns an `AppUser` and turns Firebase errors into
+  readable messages (wrong password, email already in use, weak password, no
+  connection, too many attempts).
+- `lib/providers/auth_provider.dart` keeps the signed-in user for the whole
+  app with Provider.
+- `lib/screens/auth_gate.dart` is the first screen: a loading indicator while
+  the saved session is checked, then the event feed for a signed-in user and
+  Login otherwise. A user who reopens the app stays signed in, and after
+  logout Back cannot return to the app.
+
+The data in the rest of the app is still placeholder data until each screen is
+connected to Cloud Firestore in the other Step 3 branches.

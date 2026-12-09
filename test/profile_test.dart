@@ -1,11 +1,17 @@
 import 'package:campusconnect/data/sample_profile.dart';
 import 'package:campusconnect/screens/login_screen.dart';
 import 'package:campusconnect/screens/profile_screen.dart';
+import 'package:campusconnect/services/auth_failure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Widget _app() {
-  return const MaterialApp(home: Scaffold(body: ProfileScreen()));
+import 'support/fake_auth_service.dart';
+
+Widget _app({FakeAuthService? service}) {
+  return authTestApp(
+    home: const Scaffold(body: ProfileScreen()),
+    service: service ?? FakeAuthService(signedInUser: testUser),
+  );
 }
 
 Future<void> _openEdit(WidgetTester tester) async {
@@ -106,16 +112,72 @@ void main() {
   });
 
   testWidgets('log out asks first and then opens Login', (tester) async {
-    await tester.pumpWidget(_app());
+    final service = FakeAuthService(signedInUser: testUser);
+    await tester.pumpWidget(_app(service: service));
 
     final logOut = find.text('Log out');
     await tester.ensureVisible(logOut);
     await tester.tap(logOut);
     await tester.pumpAndSettle();
     expect(find.text('Log out?'), findsOneWidget);
+    expect(service.signOutCalls, 0);
 
     await tester.tap(find.widgetWithText(TextButton, 'Log out'));
     await tester.pumpAndSettle();
+    expect(service.signOutCalls, 1);
     expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('after log out Back cannot return to the app', (tester) async {
+    await tester.pumpWidget(_app());
+
+    final logOut = find.text('Log out');
+    await tester.ensureVisible(logOut);
+    await tester.tap(logOut);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
+    await tester.pumpAndSettle();
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    expect(navigator.canPop(), isFalse);
+    expect(find.byType(ProfileScreen), findsNothing);
+  });
+
+  testWidgets('cancelling the log out dialog keeps the user signed in', (
+    tester,
+  ) async {
+    final service = FakeAuthService(signedInUser: testUser);
+    await tester.pumpWidget(_app(service: service));
+
+    final logOut = find.text('Log out');
+    await tester.ensureVisible(logOut);
+    await tester.tap(logOut);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(service.signOutCalls, 0);
+    expect(find.byType(LoginScreen), findsNothing);
+  });
+
+  testWidgets('a failed log out shows a message and stays on the profile', (
+    tester,
+  ) async {
+    final service = FakeAuthService(
+      signedInUser: testUser,
+      signOutFailure: AuthFailure.fromCode('network-request-failed'),
+    );
+    await tester.pumpWidget(_app(service: service));
+
+    final logOut = find.text('Log out');
+    await tester.ensureVisible(logOut);
+    await tester.tap(logOut);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('No internet connection'), findsOneWidget);
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
   });
 }

@@ -5,6 +5,7 @@ import '../models/campus_event.dart';
 import '../models/event_filters.dart';
 import '../providers/events_provider.dart';
 import '../services/event_service.dart';
+import '../services/settings_service.dart';
 import '../utils/app_colors.dart';
 import '../widgets/attendee_initials.dart';
 import '../widgets/event_cover.dart';
@@ -38,6 +39,25 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
   String _category = 'All';
   String _query = '';
   EventFilters _filters = const EventFilters();
+  final _settings = SettingsService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedCategory();
+  }
+
+  // Opens the feed on the category the user picked last time.
+  Future<void> _loadSavedCategory() async {
+    final saved = await _settings.loadCategory();
+    if (!mounted || !_categories.contains(saved)) return;
+    setState(() => _category = saved);
+  }
+
+  void _selectCategory(String name) {
+    setState(() => _category = name);
+    _settings.saveCategory(name);
+  }
 
   @override
   void dispose() {
@@ -66,6 +86,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
       _category = 'All';
       _filters = const EventFilters();
     });
+    _settings.saveCategory('All');
   }
 
   Future<void> _openFilters() async {
@@ -226,7 +247,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
                 side: BorderSide(
                   color: selected ? AppColors.primaryLight : AppColors.border,
                 ),
-                onSelected: (_) => setState(() => _category = name),
+                onSelected: (_) => _selectCategory(name),
               );
             },
           ),

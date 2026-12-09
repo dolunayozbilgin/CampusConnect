@@ -45,4 +45,41 @@ To run the widget tests:
 flutter test
 ```
 
+## Firebase setup
+
+The app uses one Firebase project for Authentication and Cloud Firestore. The
+Firebase files the app needs are in the repository, so you normally only run
+`flutter pub get` and `flutter run`:
+
+- `lib/firebase_options.dart`
+- `android/app/google-services.json`
+- `ios/Runner/GoogleService-Info.plist`
+
+Do not commit service account files or private keys. Test account credentials
+are in the submission PDF, not in this repository.
+
+### First-time setup of the Firebase project (once, by the project owner)
+
+1. Create a project in the [Firebase console](https://console.firebase.google.com/)
+   and register an Android app and an iOS app with the id
+   `edu.sabanciuniv.campusconnect`.
+2. In **Authentication > Sign-in method**, enable **Email/Password**.
+3. In **Firestore Database**, create a database. Each member adds the
+   security rules for the collections they own.
+4. Install the tools and generate the config from the project root:
+   ```bash
+   npm install -g firebase-tools
+   firebase login
+   dart pub global activate flutterfire_cli
+   flutterfire configure
+   ```
+   Choose the project, select Android and iOS, and commit the generated files
+   listed above.
+
+### Running on Windows
+
+Flutter plugins need symbolic links on Windows. If `flutter pub get` or
+`flutter run` says "Building with plugins requires symlink support", turn on
+**Developer Mode** (`start ms-settings:developers`) and run it again.
+
 Login and sign up are UI-only in this step: any valid-looking input opens the event feed. All data is placeholder data until Firebase is added in Step 3.

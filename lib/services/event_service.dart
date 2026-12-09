@@ -27,6 +27,22 @@ class FirestoreEventService implements EventService {
           .toList();
     });
   }
+
+  // Fills an empty 'events' collection with the sample events, so the feed
+  // has something to show on a fresh Firebase project.
+  Future<void> seedSampleEvents() async {
+    final existing = await _db.collection('events').limit(1).get();
+    if (existing.docs.isNotEmpty) return;
+
+    final batch = _db.batch();
+    for (final event in sampleEvents) {
+      batch.set(_db.collection('events').doc(event.id), {
+        ...event.toMap(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  }
 }
 
 // Used by tests and when no EventService is provided above the feed.

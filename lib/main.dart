@@ -1,4 +1,5 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -14,6 +15,14 @@ Future<void> main() async {
   // Firebase needs the Flutter bindings ready before it starts.
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // While developing, put the sample events into an empty Firestore.
+  if (kDebugMode) {
+    try {
+      await FirestoreEventService().seedSampleEvents();
+    } catch (e) {
+      debugPrint('Seeding skipped: $e');
+    }
+  }
   runApp(
     // Shared state lives above MaterialApp so every screen and route can
     // reach it. Other providers are added to this list.

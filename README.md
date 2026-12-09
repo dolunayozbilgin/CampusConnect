@@ -82,6 +82,12 @@ Flutter plugins need symbolic links on Windows. If `flutter pub get` or
 `flutter run` says "Building with plugins requires symlink support", turn on
 **Developer Mode** (`start ms-settings:developers`) and run it again.
 
+### Sample events
+
+On a debug run the app checks the `events` collection. If it is empty, the
+sample events from `lib/data/sample_events.dart` are written there once, so the
+feed is not empty on a fresh Firebase project.
+
 ## Authentication
 
 Sign up, log in and log out use Firebase Authentication with email and

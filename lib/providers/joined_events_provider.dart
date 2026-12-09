@@ -34,6 +34,13 @@ class JoinedEventsProvider extends ChangeNotifier {
     return _events.any((e) => e.id == event.id);
   }
 
+  // The live version of one event, for the going count on Event Details.
+  Stream<CampusEvent?> eventUpdates(CampusEvent event) {
+    final uid = _uid;
+    if (uid == null) return const Stream.empty();
+    return _service.eventUpdates(event.id, uid);
+  }
+
   // Both throw an AttendanceFailure, so the screen can show the message.
   // There is no need to change the list here: Firestore sends the new list
   // through the stream right after the write.

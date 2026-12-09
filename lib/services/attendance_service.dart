@@ -19,6 +19,10 @@ abstract class AttendanceService {
   // one of them changes in Firestore.
   Stream<List<CampusEvent>> joinedEvents(String uid);
 
+  // One event, live, so Event Details can show the current going count.
+  // Emits null while the event is not in Firestore.
+  Stream<CampusEvent?> eventUpdates(String eventId, String uid);
+
   // These throw an AttendanceFailure with a message that is ready to show.
   Future<void> join({required String eventId, required String uid});
 
@@ -50,6 +54,15 @@ class FirestoreAttendanceService implements AttendanceService {
           events.sort((a, b) => a.start.compareTo(b.start));
           return events;
         });
+  }
+
+  @override
+  Stream<CampusEvent?> eventUpdates(String eventId, String uid) {
+    return _event(eventId).snapshots().map((doc) {
+      final data = doc.data();
+      if (data == null) return null;
+      return CampusEvent.fromMap(doc.id, data, uid: uid);
+    });
   }
 
   @override

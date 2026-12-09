@@ -39,6 +39,12 @@ class FakeAttendanceService implements AttendanceService {
     yield* _changes.stream;
   }
 
+  // The sample events are not in a database, so there is no live version.
+  @override
+  Stream<CampusEvent?> eventUpdates(String eventId, String uid) {
+    return Stream.value(null);
+  }
+
   @override
   Future<void> join({required String eventId, required String uid}) async {
     final failure = this.failure;

@@ -64,7 +64,8 @@ class UserProfile {
     };
   }
 
-  String get subtitle => faculty.isEmpty ? 'Year $year' : '$faculty · Year $year';
+  String get subtitle =>
+      faculty.isEmpty ? 'Year $year' : '$faculty · Year $year';
 
   // Returns a new profile with only the given fields changed. The uid and
   // email never change because they come from the university account.

@@ -14,11 +14,7 @@ import 'create_event_screen.dart';
 import 'discussion_screen.dart';
 
 class EventDetailsScreen extends StatefulWidget {
-  const EventDetailsScreen({
-    super.key,
-    required this.event,
-    this.banner,
-  });
+  const EventDetailsScreen({super.key, required this.event, this.banner});
 
   final CampusEvent event;
   // Optional success banner to show on open, e.g. right after publishing.
@@ -304,16 +300,16 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
               StreamBuilder<List<EventComment>>(
                 stream: _comments,
                 builder: (context, snapshot) => _LinkRow(
-                icon: Icons.chat_bubble_outline,
-                label: 'Discussion',
-                value: _commentLabel(snapshot),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => DiscussionScreen(event: event),
+                  icon: Icons.chat_bubble_outline,
+                  label: 'Discussion',
+                  value: _commentLabel(snapshot),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => DiscussionScreen(event: event),
+                    ),
                   ),
                 ),
-              ),
               ),
             ],
           ),

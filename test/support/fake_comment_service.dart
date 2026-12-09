@@ -5,11 +5,13 @@ import 'package:campusconnect/services/comment_service.dart';
 
 // A CommentService that keeps comments in memory instead of Firestore.
 class FakeCommentService implements CommentService {
-  FakeCommentService({Map<String, List<EventComment>>? comments, this.loadError})
-    : comments = {
-        for (final entry in (comments ?? {}).entries)
-          entry.key: [...entry.value],
-      };
+  FakeCommentService({
+    Map<String, List<EventComment>>? comments,
+    this.loadError,
+  }) : comments = {
+         for (final entry in (comments ?? {}).entries)
+           entry.key: [...entry.value],
+       };
 
   final Map<String, List<EventComment>> comments;
   final _changes = StreamController<String>.broadcast();

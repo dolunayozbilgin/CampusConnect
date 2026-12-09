@@ -17,7 +17,10 @@ Widget _app({FakeAuthService? service, FakeProfileService? profiles}) {
   );
 }
 
-Future<void> _openEdit(WidgetTester tester, {FakeProfileService? profiles}) async {
+Future<void> _openEdit(
+  WidgetTester tester, {
+  FakeProfileService? profiles,
+}) async {
   await tester.pumpWidget(_app(profiles: profiles));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Edit profile'));
@@ -59,9 +62,7 @@ void main() {
     expect(find.text('Deniz Yılmaz'), findsOneWidget);
   });
 
-  testWidgets('a missing users document shows the empty state', (
-    tester,
-  ) async {
+  testWidgets('a missing users document shows the empty state', (tester) async {
     await tester.pumpWidget(_app(profiles: FakeProfileService()));
     await tester.pumpAndSettle();
 
@@ -75,9 +76,7 @@ void main() {
     expect(find.text('deniz@university.edu'), findsOneWidget);
   });
 
-  testWidgets('a failed load shows an error and can try again', (
-    tester,
-  ) async {
+  testWidgets('a failed load shows an error and can try again', (tester) async {
     final profiles = FakeProfileService.withTestProfile()
       ..loadError = Exception('offline');
     await tester.pumpWidget(_app(profiles: profiles));

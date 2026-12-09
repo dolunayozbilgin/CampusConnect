@@ -32,10 +32,7 @@ class FirestoreCommentService implements CommentService {
   static const _timeout = Duration(seconds: 10);
 
   CollectionReference<Map<String, dynamic>> _comments(String eventId) {
-    return _firestore
-        .collection('events')
-        .doc(eventId)
-        .collection('comments');
+    return _firestore.collection('events').doc(eventId).collection('comments');
   }
 
   @override

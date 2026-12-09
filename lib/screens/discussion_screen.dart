@@ -47,8 +47,7 @@ class _DiscussionViewState extends State<_DiscussionView> {
     super.dispose();
   }
 
-  bool get _canPost =>
-      !_posting && _commentController.text.trim().isNotEmpty;
+  bool get _canPost => !_posting && _commentController.text.trim().isNotEmpty;
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)

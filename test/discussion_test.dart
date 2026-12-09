@@ -59,12 +59,13 @@ void main() {
     await tester.pumpWidget(_app(FakeCommentService()));
     await tester.pumpAndSettle();
 
-    expect(find.text('No comments yet. Start the conversation.'), findsOneWidget);
+    expect(
+      find.text('No comments yet. Start the conversation.'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('a failed load shows an error and can try again', (
-    tester,
-  ) async {
+  testWidgets('a failed load shows an error and can try again', (tester) async {
     final comments = _withComments([_theirs])..loadError = Exception('x');
     await tester.pumpWidget(_app(comments));
     await tester.pumpAndSettle();
@@ -96,9 +97,7 @@ void main() {
     expect(find.textContaining('1 comment'), findsOneWidget);
   });
 
-  testWidgets('the post button stays off for an empty comment', (
-    tester,
-  ) async {
+  testWidgets('the post button stays off for an empty comment', (tester) async {
     final comments = FakeCommentService();
     await tester.pumpWidget(_app(comments));
     await tester.pumpAndSettle();
@@ -121,7 +120,10 @@ void main() {
     await tester.tap(find.text('Post comment'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Could not post your comment. Try again.'), findsOneWidget);
+    expect(
+      find.text('Could not post your comment. Try again.'),
+      findsOneWidget,
+    );
     expect(find.text('Hello'), findsOneWidget);
   });
 

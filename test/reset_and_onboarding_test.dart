@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/fake_auth_service.dart';
 import 'support/fake_profile_service.dart';
 
-Future<void> _signUp(WidgetTester tester, {FakeProfileService? profiles}) async {
+Future<void> _signUp(
+  WidgetTester tester, {
+  FakeProfileService? profiles,
+}) async {
   await tester.pumpWidget(
     authTestApp(home: const SignUpScreen(), profileService: profiles),
   );

@@ -1,6 +1,7 @@
 import 'package:campusconnect/data/sample_events.dart';
 import 'package:campusconnect/providers/auth_provider.dart';
 import 'package:campusconnect/providers/joined_events_provider.dart';
+import 'package:campusconnect/services/attendance_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_attendance_service.dart';
@@ -41,6 +42,40 @@ void main() {
 
     expect(provider.events.length, 2);
     expect(provider.isJoined(sampleEvents[0]), isFalse);
+  });
+
+  test('a failed join passes the message on to the screen', () async {
+    attendance.failure = const AttendanceFailure('Sorry, this event is full.');
+
+    expect(
+      () => provider.join(sampleEvents[2]),
+      throwsA(
+        isA<AttendanceFailure>().having(
+          (failure) => failure.message,
+          'message',
+          'Sorry, this event is full.',
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    expect(provider.isJoined(sampleEvents[2]), isFalse);
+  });
+
+  test('a loading error is shown and retry loads the list', () async {
+    attendance.loadError = Exception('offline');
+    provider.retry();
+    await pumpEventQueue();
+
+    expect(provider.error, isNotNull);
+    expect(provider.isLoading, isFalse);
+    expect(provider.events, isEmpty);
+
+    attendance.loadError = null;
+    provider.retry();
+    await pumpEventQueue();
+
+    expect(provider.error, isNull);
+    expect(provider.events.length, 3);
   });
 
   test('the list is cleared when the user logs out', () async {

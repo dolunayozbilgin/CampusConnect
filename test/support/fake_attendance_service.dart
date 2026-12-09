@@ -22,6 +22,9 @@ class FakeAttendanceService implements AttendanceService {
   // When set, join and leave throw it, like a full event or no connection.
   AttendanceFailure? failure;
 
+  // When set, the joined events stream fails, like Firestore being offline.
+  Object? loadError;
+
   List<String> requestedUids = [];
 
   List<CampusEvent> get _joined {
@@ -35,6 +38,8 @@ class FakeAttendanceService implements AttendanceService {
   @override
   Stream<List<CampusEvent>> joinedEvents(String uid) async* {
     requestedUids.add(uid);
+    final loadError = this.loadError;
+    if (loadError != null) throw loadError;
     yield _joined;
     yield* _changes.stream;
   }

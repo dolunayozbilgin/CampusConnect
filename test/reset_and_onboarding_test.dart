@@ -110,7 +110,7 @@ void main() {
     expect(find.text('Select at least one interest'), findsOneWidget);
     expect(find.text('Choose your faculty'), findsOneWidget);
 
-    await tester.tap(find.text('Choose'));
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Science').last);
     await tester.pumpAndSettle();

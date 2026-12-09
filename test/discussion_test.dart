@@ -86,6 +86,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '  Bring a camera!  ');
+    await tester.pump();
     await tester.tap(find.text('Post comment'));
     await tester.pumpAndSettle();
 
@@ -103,6 +104,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
     await tester.tap(find.text('Post comment'));
     await tester.pumpAndSettle();
 
@@ -117,6 +119,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.pump();
     await tester.tap(find.text('Post comment'));
     await tester.pumpAndSettle();
 

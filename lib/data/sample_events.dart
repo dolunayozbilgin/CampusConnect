@@ -1,12 +1,13 @@
 import '../models/campus_event.dart';
 
-// Placeholder events for the feed. Real data comes in with Firebase later.
+// Sample events. The feed uses them until Firestore is connected, and they
+// are also the data we will seed into the 'events' collection.
 final List<CampusEvent> sampleEvents = [
   CampusEvent(
     id: 'film-night',
     title: 'Campus Film Night',
     category: 'Arts',
-    day: DateTime(2026, 11, 18),
+    day: DateTime(2026, 12, 16),
     timeRange: '19:00–21:00',
     location: 'Student Union, Room 204',
     going: 20,
@@ -20,7 +21,7 @@ final List<CampusEvent> sampleEvents = [
     id: 'photo-walk',
     title: 'Photography Walk',
     category: 'Arts',
-    day: DateTime(2026, 11, 18),
+    day: DateTime(2026, 12, 16),
     timeRange: '16:00–18:00',
     location: 'North Gate',
     going: 12,
@@ -34,7 +35,7 @@ final List<CampusEvent> sampleEvents = [
     id: 'campus-5k',
     title: 'Campus 5K',
     category: 'Sports',
-    day: DateTime(2026, 11, 21),
+    day: DateTime(2026, 12, 19),
     timeRange: '08:00–09:30',
     location: 'North Gate',
     going: 14,
@@ -48,7 +49,7 @@ final List<CampusEvent> sampleEvents = [
     id: 'study-group',
     title: 'Midterm Study Group',
     category: 'Academic',
-    day: DateTime(2026, 11, 19),
+    day: DateTime(2026, 12, 17),
     timeRange: '18:00–20:00',
     location: 'Student Union, Room 204',
     going: 9,
@@ -62,7 +63,7 @@ final List<CampusEvent> sampleEvents = [
     id: 'shelter-visit',
     title: 'Shelter Visit',
     category: 'Volunteering',
-    day: DateTime(2026, 11, 22),
+    day: DateTime(2026, 12, 20),
     timeRange: '11:00–14:00',
     location: 'North Gate',
     going: 7,
@@ -73,3 +74,8 @@ final List<CampusEvent> sampleEvents = [
     host: 'Volunteering Club',
   ),
 ];
+
+// Firestore-ready maps of the sample events, for seeding the 'events' collection.
+List<Map<String, dynamic>> sampleEventMaps() {
+  return sampleEvents.map((event) => event.toMap()).toList();
+}

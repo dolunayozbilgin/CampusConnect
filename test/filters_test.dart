@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _openFilters(WidgetTester tester) async {
   await tester.pumpWidget(const MaterialApp(home: EventFeedScreen()));
+  await tester.pump();
   await tester.tap(find.byTooltip('Filters'));
   await tester.pumpAndSettle();
 }
@@ -19,8 +20,8 @@ void main() {
   test('custom range keeps only events between the two dates', () {
     final filters = EventFilters(
       range: DateRange.custom,
-      from: DateTime(2026, 11, 19),
-      to: DateTime(2026, 11, 21),
+      from: DateTime(2026, 12, 17),
+      to: DateTime(2026, 12, 19),
     );
 
     expect(filters.matches(fiveK), isTrue);
@@ -29,10 +30,10 @@ void main() {
 
   test('this week runs from Monday to Sunday', () {
     const filters = EventFilters(range: DateRange.thisWeek);
-    final wednesday = DateTime(2026, 11, 18);
+    final wednesday = DateTime(2026, 12, 16);
 
     expect(filters.matches(filmNight, now: wednesday), isTrue);
-    expect(filters.matches(filmNight, now: DateTime(2026, 11, 25)), isFalse);
+    expect(filters.matches(filmNight, now: DateTime(2026, 12, 23)), isFalse);
   });
 
   test('location matches events in that place', () {

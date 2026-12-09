@@ -14,7 +14,36 @@ class CampusEvent {
     required this.host,
     this.isOrganizer = false,
     this.isCancelled = false,
+    this.createdBy = '',
+    this.attendeeIds = const [],
   });
+
+  // Builds an event from a Firestore document. Missing fields get safe defaults.
+  factory CampusEvent.fromMap(String id, Map<String, dynamic> map, {String? uid}) {
+    final start = _toDate(map['start']) ?? DateTime.now();
+    final end = _toDate(map['end']) ?? start;
+    final attendees = List<String>.from(map['attendeeIds'] ?? []);
+    final createdBy = map['createdBy'] ?? '';
+
+    return CampusEvent(
+      id: id,
+      title: map['title'] ?? '',
+      category: map['category'] ?? 'Social',
+      day: DateTime(start.year, start.month, start.day),
+      timeRange: '${_hhmm(start)}–${_hhmm(end)}',
+      location: map['location'] ?? '',
+      going: attendees.length,
+      capacity: (map['capacity'] as num?)?.toInt() ?? 0,
+      imageUrl: map['imageUrl'] ?? '',
+      initials: const [],
+      description: map['description'] ?? '',
+      host: map['hostName'] ?? '',
+      isOrganizer: uid != null && createdBy == uid,
+      isCancelled: map['isCancelled'] ?? false,
+      createdBy: createdBy,
+      attendeeIds: attendees,
+    );
+  }
 
   // Stays the same through edits, so comments can be keyed by it.
   final String id;
@@ -32,8 +61,32 @@ class CampusEvent {
   // True when the signed-in student created this event.
   final bool isOrganizer;
   final bool isCancelled;
+  final String createdBy;
+  final List<String> attendeeIds;
 
   bool get isFull => going >= capacity;
+
+  // Start and end times rebuilt from day + "HH:MM–HH:MM".
+  DateTime get start => _withTime(day, timeRange.split('–').first);
+  DateTime get end => _withTime(day, timeRange.split('–').last);
+
+  // The shape we save to Firestore (see the schema in the README).
+  Map<String, dynamic> toMap() {
+    return {
+      'title': title,
+      'description': description,
+      'category': category,
+      'location': location,
+      'start': start,
+      'end': end,
+      'capacity': capacity,
+      'hostName': host,
+      'imageUrl': imageUrl,
+      'createdBy': createdBy,
+      'isCancelled': isCancelled,
+      'attendeeIds': attendeeIds,
+    };
+  }
 
   CampusEvent copyWith({
     String? title,
@@ -61,8 +114,36 @@ class CampusEvent {
       host: host,
       isOrganizer: isOrganizer,
       isCancelled: isCancelled ?? this.isCancelled,
+      createdBy: createdBy,
+      attendeeIds: attendeeIds,
     );
   }
+}
+
+// Firestore gives back a Timestamp, tests may pass a DateTime or a string.
+DateTime? _toDate(dynamic value) {
+  if (value == null) return null;
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.tryParse(value);
+  if (value is int) return DateTime.fromMillisecondsSinceEpoch(value);
+  try {
+    return value.toDate();
+  } catch (_) {
+    return null;
+  }
+}
+
+String _hhmm(DateTime time) {
+  final hour = time.hour.toString().padLeft(2, '0');
+  final minute = time.minute.toString().padLeft(2, '0');
+  return '$hour:$minute';
+}
+
+DateTime _withTime(DateTime day, String hhmm) {
+  final parts = hhmm.trim().split(':');
+  final hour = parts.isNotEmpty ? int.tryParse(parts[0]) ?? 0 : 0;
+  final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+  return DateTime(day.year, day.month, day.day, hour, minute);
 }
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];

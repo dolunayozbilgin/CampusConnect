@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:campusconnect/data/sample_profile.dart';
+import 'package:campusconnect/services/auth_failure.dart';
+import 'package:campusconnect/widgets/auth_error_banner.dart';
 import 'package:campusconnect/screens/login_screen.dart';
 import 'package:campusconnect/screens/sign_up_screen.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +25,25 @@ Future<void> _signUp(WidgetTester tester) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('OK'));
   await tester.pumpAndSettle();
+}
+
+// Opens Reset password from Login, types the email and taps the button,
+// without waiting for the request to finish.
+Future<void> _requestReset(
+  WidgetTester tester,
+  FakeAuthService service,
+  String email,
+) async {
+  await tester.pumpWidget(
+    authTestApp(home: const LoginScreen(), service: service),
+  );
+  final forgot = find.text('Forgot password?');
+  await tester.ensureVisible(forgot);
+  await tester.tap(forgot);
+  await tester.pumpAndSettle();
+
+  await tester.enterText(find.byType(TextFormField), email);
+  await tester.tap(find.text('Send reset link'));
 }
 
 void main() {
@@ -68,6 +91,68 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(find.text('Send reset link'), findsNothing);
+  });
+
+  group('reset link through the auth service', () {
+    Future<void> requestReset(WidgetTester tester, FakeAuthService service) {
+      return _requestReset(tester, service, '  deniz@university.edu ');
+    }
+
+    testWidgets('sends the typed email to the service', (tester) async {
+      final service = FakeAuthService();
+      await requestReset(tester, service);
+      await tester.pumpAndSettle();
+
+      expect(service.resetEmails, ['  deniz@university.edu ']);
+      expect(find.text('Check your inbox'), findsOneWidget);
+    });
+
+    testWidgets('shows a spinner and blocks a second tap while sending', (
+      tester,
+    ) async {
+      final service = FakeAuthService(hold: Completer<void>());
+      await requestReset(tester, service);
+      await tester.pump();
+
+      expect(find.text('Sending...'), findsOneWidget);
+      await tester.tap(find.text('Sending...'));
+      await tester.pump();
+      expect(service.resetEmails, hasLength(1));
+
+      service.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Check your inbox'), findsOneWidget);
+    });
+
+    testWidgets('an unknown email still gets the neutral message', (
+      tester,
+    ) async {
+      final service = FakeAuthService(
+        resetFailure: AuthFailure.fromCode('user-not-found'),
+      );
+      await requestReset(tester, service);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Check your inbox'), findsOneWidget);
+      expect(find.byType(AuthErrorBanner), findsNothing);
+    });
+
+    testWidgets('a network problem is shown and the user stays on the form', (
+      tester,
+    ) async {
+      final service = FakeAuthService(
+        resetFailure: AuthFailure.fromCode('network-request-failed'),
+      );
+      await requestReset(tester, service);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Check your inbox'), findsNothing);
+      expect(
+        find.text('No internet connection. Check your network and try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('Send reset link'), findsOneWidget);
+    });
   });
 
   testWidgets('sign up opens Complete your profile with the new account', (

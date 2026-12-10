@@ -23,6 +23,9 @@ abstract class AuthService {
   });
 
   Future<void> signOut();
+
+  // Asks Firebase to email a password reset link to this address.
+  Future<void> sendPasswordReset({required String email});
 }
 
 class FirebaseAuthService implements AuthService {
@@ -84,6 +87,11 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<void> signOut() => _guard(_auth.signOut);
+
+  @override
+  Future<void> sendPasswordReset({required String email}) {
+    return _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
+  }
 
   // Turns anything that goes wrong into an AuthFailure, so a screen only
   // ever has to catch one type and the app does not crash on a bad request.

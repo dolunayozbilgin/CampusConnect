@@ -1,4 +1,5 @@
-import 'package:campusconnect/data/sample_profile.dart';
+import 'dart:async';
+
 import 'package:campusconnect/screens/login_screen.dart';
 import 'package:campusconnect/screens/profile_screen.dart';
 import 'package:campusconnect/services/auth_failure.dart';
@@ -6,16 +7,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/fake_auth_service.dart';
+import 'support/fake_profile_service.dart';
 
-Widget _app({FakeAuthService? service}) {
+Widget _app({FakeAuthService? service, FakeProfileService? profiles}) {
   return authTestApp(
     home: const Scaffold(body: ProfileScreen()),
     service: service ?? FakeAuthService(signedInUser: testUser),
+    profileService: profiles ?? FakeProfileService.withTestProfile(),
   );
 }
 
-Future<void> _openEdit(WidgetTester tester) async {
-  await tester.pumpWidget(_app());
+Future<void> _openEdit(
+  WidgetTester tester, {
+  FakeProfileService? profiles,
+}) async {
+  await tester.pumpWidget(_app(profiles: profiles));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Edit profile'));
   await tester.pumpAndSettle();
 }
@@ -27,21 +34,66 @@ void _useSmallPhone(WidgetTester tester) {
 }
 
 void main() {
-  // Saving an edit changes the shared profile, so start each test fresh.
-  tearDown(() => currentProfile = sampleProfile);
-
-  testWidgets('profile shows the placeholder user', (tester) async {
+  testWidgets('profile shows the signed-in user from the service', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
 
-    expect(find.text('Alp Gül'), findsOneWidget);
+    expect(find.text('Deniz Yılmaz'), findsOneWidget);
     expect(find.text('Engineering · Year 2'), findsOneWidget);
     expect(find.text('About me'), findsOneWidget);
     expect(find.text('Technology'), findsOneWidget);
   });
 
+  testWidgets('profile shows a loading indicator while loading', (
+    tester,
+  ) async {
+    final profiles = FakeProfileService.withTestProfile()
+      ..holdLoad = Completer<void>();
+    await tester.pumpWidget(_app(profiles: profiles));
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Deniz Yılmaz'), findsNothing);
+
+    profiles.holdLoad!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Deniz Yılmaz'), findsOneWidget);
+  });
+
+  testWidgets('a missing users document shows the empty state', (tester) async {
+    await tester.pumpWidget(_app(profiles: FakeProfileService()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your profile is not set up yet.'), findsOneWidget);
+
+    await tester.tap(find.text('Set up profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Profile'), findsOneWidget);
+    // Name and email start from the signed-in account.
+    expect(find.text('Deniz Yilmaz'), findsOneWidget);
+    expect(find.text('deniz@university.edu'), findsOneWidget);
+  });
+
+  testWidgets('a failed load shows an error and can try again', (tester) async {
+    final profiles = FakeProfileService.withTestProfile()
+      ..loadError = Exception('offline');
+    await tester.pumpWidget(_app(profiles: profiles));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Could not load your profile'), findsOneWidget);
+
+    profiles.loadError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text('Deniz Yılmaz'), findsOneWidget);
+  });
+
   testWidgets('profile fits a small phone without overflow', (tester) async {
     _useSmallPhone(tester);
     await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
   });
@@ -57,18 +109,20 @@ void main() {
   });
 
   testWidgets('edit profile shows an error for an empty name', (tester) async {
-    await _openEdit(tester);
+    final profiles = FakeProfileService.withTestProfile();
+    await _openEdit(tester, profiles: profiles);
 
     await tester.enterText(find.byType(TextFormField).first, '');
     await tester.tap(find.text('Save profile'));
     await tester.pump();
 
     expect(find.text('Enter your full name'), findsOneWidget);
-    expect(find.text('Profile updated'), findsNothing);
+    expect(profiles.saved, isEmpty);
   });
 
   testWidgets('edit profile needs at least one interest', (tester) async {
-    await _openEdit(tester);
+    final profiles = FakeProfileService.withTestProfile();
+    await _openEdit(tester, profiles: profiles);
 
     for (final interest in ['Technology', 'Sports', 'Board games']) {
       await tester.ensureVisible(find.text(interest));
@@ -81,20 +135,40 @@ void main() {
     await tester.pump();
 
     expect(find.text('Select at least one interest'), findsOneWidget);
-    expect(find.text('Profile updated'), findsNothing);
+    expect(profiles.saved, isEmpty);
   });
 
-  testWidgets('saving a valid edit updates the profile', (tester) async {
-    await _openEdit(tester);
+  testWidgets('saving a valid edit writes it and updates Profile', (
+    tester,
+  ) async {
+    final profiles = FakeProfileService.withTestProfile();
+    await _openEdit(tester, profiles: profiles);
 
-    await tester.enterText(find.byType(TextFormField).first, 'Deniz Yılmaz');
+    await tester.enterText(find.byType(TextFormField).first, 'Alp Gül');
     await tester.tap(find.text('Save profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Profile updated'), findsOneWidget);
 
-    await tester.tap(find.text('OK'));
+    expect(profiles.saved.single.name, 'Alp Gül');
+    expect(profiles.saved.single.uid, testUser.uid);
+    expect(find.text('Profile saved'), findsOneWidget);
+    // Back on Profile, which shows the saved name without a refresh.
+    expect(find.text('Edit Profile'), findsNothing);
+    expect(find.text('Alp Gül'), findsOneWidget);
+  });
+
+  testWidgets('a failed save shows a message and keeps the form open', (
+    tester,
+  ) async {
+    final profiles = FakeProfileService.withTestProfile()
+      ..writeError = Exception('offline');
+    await _openEdit(tester, profiles: profiles);
+
+    await tester.enterText(find.byType(TextFormField).first, 'Alp Gül');
+    await tester.tap(find.text('Save profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Deniz Yılmaz'), findsOneWidget);
+
+    expect(find.textContaining('Could not save your profile'), findsOneWidget);
+    expect(find.text('Edit Profile'), findsOneWidget);
   });
 
   testWidgets('cancel with changes asks before discarding', (tester) async {
@@ -107,7 +181,7 @@ void main() {
 
     await tester.tap(find.text('Discard'));
     await tester.pumpAndSettle();
-    expect(find.text('Alp Gül'), findsOneWidget);
+    expect(find.text('Deniz Yılmaz'), findsOneWidget);
     expect(find.text('Someone Else'), findsNothing);
   });
 

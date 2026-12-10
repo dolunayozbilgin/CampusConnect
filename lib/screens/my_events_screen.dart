@@ -8,6 +8,7 @@ import '../utils/app_colors.dart';
 import '../utils/app_spacing.dart';
 import '../utils/app_text_styles.dart';
 import '../widgets/event_cover.dart';
+import '../widgets/event_tag.dart';
 import 'event_details_screen.dart';
 
 class MyEventsScreen extends StatefulWidget {
@@ -77,7 +78,10 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
         return AlertDialog(
           title: const Text('Leave this event?'),
           content: Text(
-            'You will be removed from ${event.title}.',
+            event.isCancelled
+                ? '${event.title} was cancelled by the organizer. '
+                      'It will be removed from My Events.'
+                : 'You will be removed from ${event.title}.',
             style: AppTextStyles.body,
           ),
           actions: [
@@ -186,11 +190,26 @@ class _MyEventCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // The organizer can cancel an event after the user
+                    // joined. It stays here so the user finds out.
+                    if (event.isCancelled) ...[
+                      EventTag(
+                        label: 'Cancelled',
+                        background: AppColors.error.withValues(alpha: 0.1),
+                        foreground: AppColors.error,
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                    ],
                     Text(
                       event.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.cardTitle,
+                      style: event.isCancelled
+                          ? AppTextStyles.cardTitle.copyWith(
+                              color: AppColors.textSecondary,
+                              decoration: TextDecoration.lineThrough,
+                            )
+                          : AppTextStyles.cardTitle,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
@@ -211,7 +230,9 @@ class _MyEventCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onRemove,
-                tooltip: 'Leave event',
+                tooltip: event.isCancelled
+                    ? 'Remove from My Events'
+                    : 'Leave event',
                 icon: const Icon(
                   Icons.close,
                   size: 20,

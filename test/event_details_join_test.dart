@@ -3,12 +3,14 @@ import 'package:campusconnect/providers/auth_provider.dart';
 import 'package:campusconnect/providers/joined_events_provider.dart';
 import 'package:campusconnect/screens/event_details_screen.dart';
 import 'package:campusconnect/services/attendance_service.dart';
+import 'package:campusconnect/services/comment_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'support/fake_attendance_service.dart';
 import 'support/fake_auth_service.dart';
+import 'support/fake_comment_service.dart';
 
 // Campus 5K: not joined yet and has free spots.
 final _event = sampleEvents[2];
@@ -23,6 +25,8 @@ Widget _app(FakeAttendanceService attendance) {
         create: (context) =>
             JoinedEventsProvider(context.read<AuthProvider>(), attendance),
       ),
+      // Event Details shows the live comment count.
+      Provider<CommentService>(create: (_) => FakeCommentService()),
     ],
     child: MaterialApp(home: EventDetailsScreen(event: _event)),
   );

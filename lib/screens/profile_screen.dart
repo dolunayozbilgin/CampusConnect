@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../data/sample_profile.dart';
 import '../models/user_profile.dart';
 import '../providers/auth_provider.dart';
+import '../providers/profile_provider.dart';
 import '../services/auth_failure.dart';
 import '../utils/app_colors.dart';
 import '../widgets/interest_chip.dart';
@@ -22,18 +22,27 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  UserProfile _profile = currentProfile;
-
-  Future<void> _openEditProfile() async {
-    final updated = await Navigator.push<UserProfile>(
+  // Edit profile saves through ProfileProvider. This screen listens to the
+  // same provider, so it shows the new values as soon as they are saved.
+  void _openEditProfile(UserProfile profile) {
+    Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => EditProfileScreen(profile: _profile)),
+      MaterialPageRoute(builder: (_) => EditProfileScreen(profile: profile)),
     );
-    // null means the user went back without saving.
-    if (updated != null) {
-      currentProfile = updated;
-      setState(() => _profile = updated);
-    }
+  }
+
+  // For an account without a users document yet: start the form from the
+  // name and email of the signed-in account.
+  void _setUpProfile() {
+    final user = context.read<AuthProvider>().user;
+    if (user == null) return;
+    _openEditProfile(
+      UserProfile.newUser(
+        uid: user.uid,
+        name: user.displayName,
+        email: user.email,
+      ),
+    );
   }
 
   void _confirmLogOut() {
@@ -85,6 +94,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final profiles = context.watch<ProfileProvider>();
+    final profile = profiles.profile;
+
+    final Widget body;
+    if (profiles.isLoading) {
+      body = const Padding(
+        padding: EdgeInsets.symmetric(vertical: 48),
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
+      );
+    } else if (profiles.error != null) {
+      body = _StateMessage(
+        icon: Icons.cloud_off_outlined,
+        message: profiles.error!,
+        actionLabel: 'Try again',
+        onAction: profiles.retry,
+      );
+    } else if (profile == null) {
+      body = _StateMessage(
+        icon: Icons.person_outline,
+        message: 'Your profile is not set up yet.',
+        actionLabel: 'Set up profile',
+        onAction: _setUpProfile,
+      );
+    } else {
+      body = _ProfileDetails(
+        profile: profile,
+        onEdit: () => _openEditProfile(profile),
+      );
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(
@@ -95,31 +136,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 16),
-          _ProfileCard(profile: _profile, onEdit: _openEditProfile),
-          const SizedBox(height: 24),
-          const _SectionTitle('About me'),
-          const SizedBox(height: 8),
-          Text(
-            _profile.bio.isEmpty ? 'No bio yet.' : _profile.bio,
-            style: const TextStyle(
-              fontSize: 14,
-              height: 1.45,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 24),
-          const _SectionTitle('Interests'),
-          const SizedBox(height: 10),
-          // Wrap moves chips to the next line instead of overflowing.
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final interest in _profile.interests)
-                InterestChip(label: interest),
-            ],
-          ),
+          body,
           const SizedBox(height: 28),
+          // Log out works in every state, so nobody gets stuck on an error.
           OutlineActionButton(
             label: 'Log out',
             icon: Icons.logout,
@@ -131,6 +150,96 @@ class _ProfileScreenState extends State<ProfileScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+// Card, About me and Interests for a loaded profile.
+class _ProfileDetails extends StatelessWidget {
+  const _ProfileDetails({required this.profile, required this.onEdit});
+
+  final UserProfile profile;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ProfileCard(profile: profile, onEdit: onEdit),
+        const SizedBox(height: 24),
+        const _SectionTitle('About me'),
+        const SizedBox(height: 8),
+        Text(
+          profile.bio.isEmpty ? 'No bio yet.' : profile.bio,
+          style: const TextStyle(
+            fontSize: 14,
+            height: 1.45,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 24),
+        const _SectionTitle('Interests'),
+        const SizedBox(height: 10),
+        if (profile.interests.isEmpty)
+          const Text(
+            'No interests yet.',
+            style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+          )
+        else
+          // Wrap moves chips to the next line instead of overflowing.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final interest in profile.interests)
+                InterestChip(label: interest),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+// Shown instead of the profile when it is missing or failed to load.
+class _StateMessage extends StatelessWidget {
+  const _StateMessage({
+    required this.icon,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  final IconData icon;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, size: 32, color: AppColors.textSecondary),
+          const SizedBox(height: 12),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 14,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: onAction, child: Text(actionLabel)),
         ],
       ),
     );

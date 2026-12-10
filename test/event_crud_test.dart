@@ -6,6 +6,7 @@ import 'package:campusconnect/providers/auth_provider.dart';
 import 'package:campusconnect/providers/joined_events_provider.dart';
 import 'package:campusconnect/screens/create_event_screen.dart';
 import 'package:campusconnect/screens/event_details_screen.dart';
+import 'package:campusconnect/services/comment_service.dart';
 import 'package:campusconnect/services/event_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:provider/provider.dart';
 
 import 'support/fake_attendance_service.dart';
 import 'support/fake_auth_service.dart';
+import 'support/fake_comment_service.dart';
 import 'support/fake_event_service.dart';
 
 final _myEvent = CampusEvent(
@@ -72,6 +74,8 @@ Widget _app(FakeEventService service, Widget home) {
       ChangeNotifierProvider(
         create: (_) => AuthProvider(FakeAuthService(signedInUser: testUser)),
       ),
+      // Event Details opens after Publish and reads the comment count.
+      Provider<CommentService>(create: (_) => FakeCommentService()),
       // Event Details opens after Publish and reads the joined events.
       ChangeNotifierProvider(
         create: (context) => JoinedEventsProvider(

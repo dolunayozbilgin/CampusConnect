@@ -34,7 +34,9 @@ class AuthProvider extends ChangeNotifier {
     return _service.signIn(email: email, password: password);
   }
 
-  Future<void> signUp({
+  // Returns the new account, so the caller can create the user's profile
+  // document under the same uid.
+  Future<AppUser> signUp({
     required String name,
     required String email,
     required String password,

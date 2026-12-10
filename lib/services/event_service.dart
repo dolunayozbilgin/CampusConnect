@@ -29,6 +29,10 @@ abstract class EventService {
   // Marks the event as cancelled. It stays in the database, so attendees
   // still find it in My Events.
   Future<void> cancelEvent(String eventId);
+
+  // Removes the event document for good. It leaves the feed and every
+  // attendee's My Events.
+  Future<void> deleteEvent(String eventId);
 }
 
 // Thrown when an event could not be saved. The message is ready to show.
@@ -128,6 +132,11 @@ class FirestoreEventService implements EventService {
     return _write(() => _events.doc(eventId).update({'isCancelled': true}));
   }
 
+  @override
+  Future<void> deleteEvent(String eventId) {
+    return _write(() => _events.doc(eventId).delete());
+  }
+
   // Turns timeouts and Firestore errors into one failure type with a message
   // the screen can show as it is.
   Future<T> _write<T>(Future<T> Function() action) async {
@@ -190,6 +199,11 @@ class SampleEventService implements EventService {
     if (index != -1) {
       sampleEvents[index] = sampleEvents[index].copyWith(isCancelled: true);
     }
+  }
+
+  @override
+  Future<void> deleteEvent(String eventId) async {
+    sampleEvents.removeWhere((e) => e.id == eventId);
   }
 }
 

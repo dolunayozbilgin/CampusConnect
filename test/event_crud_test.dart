@@ -223,6 +223,102 @@ void main() {
       expect(service.cancelledIds, isEmpty);
       expect(find.byType(CreateEventScreen), findsOneWidget);
     });
+
+    Future<void> tapDelete(WidgetTester tester) async {
+      final delete = find.widgetWithText(TextButton, 'Delete event');
+      await tester.ensureVisible(delete);
+      await tester.tap(delete);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Delete event removes it after confirming', (tester) async {
+      final service = FakeEventService();
+      await _openEdit(tester, service);
+
+      await tapDelete(tester);
+      expect(find.text('Delete Board Game Night?'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(service.deletedIds, ['ev-1']);
+      expect(_host(tester).result, isA<EventDeleted>());
+      expect(find.byType(CreateEventScreen), findsNothing);
+    });
+
+    testWidgets('Keep event on the delete prompt deletes nothing', (
+      tester,
+    ) async {
+      final service = FakeEventService();
+      await _openEdit(tester, service);
+
+      await tapDelete(tester);
+      await tester.tap(find.text('Keep event'));
+      await tester.pumpAndSettle();
+
+      expect(service.deletedIds, isEmpty);
+      expect(find.byType(CreateEventScreen), findsOneWidget);
+    });
+
+    testWidgets('a failed delete shows why and keeps the form open', (
+      tester,
+    ) async {
+      final service = FakeEventService(
+        failure: const EventWriteFailure(
+          'You are not allowed to change this event.',
+        ),
+      );
+      await _openEdit(tester, service);
+
+      await tapDelete(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('You are not allowed to change this event.'),
+        findsOneWidget,
+      );
+      expect(find.byType(CreateEventScreen), findsOneWidget);
+    });
+
+    testWidgets('Event Details closes with a message after a delete', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final service = FakeEventService();
+      await tester.pumpWidget(
+        _app(service, _Host(screen: EventDetailsScreen(event: _myEvent))),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final manage = find.text('Manage event');
+      await tester.ensureVisible(manage);
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      await tapDelete(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EventDetailsScreen), findsNothing);
+      expect(find.text('Board Game Night was deleted'), findsOneWidget);
+    });
   });
 
   group('Create Event', () {
@@ -324,6 +420,18 @@ void main() {
       expect(saved.attendeeIds, ['me']);
       expect(saved.going, 1);
       expect(saved.isOrganizer, isTrue);
+    });
+
+    test('a deleted event leaves the list', () async {
+      final service = SampleEventService(uid: 'me', host: 'Deniz');
+      final saved = await service.createEvent(
+        _myEvent.copyWith(title: 'Short lived'),
+      );
+      addTearDown(() => sampleEvents.remove(saved));
+
+      await service.deleteEvent(saved.id);
+
+      expect(sampleEvents.any((e) => e.id == saved.id), isFalse);
     });
   });
 }

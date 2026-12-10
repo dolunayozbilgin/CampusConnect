@@ -79,11 +79,21 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
   }
 
   Future<void> _manageEvent() async {
-    final updated = await Navigator.push<CampusEvent>(
+    final result = await Navigator.push<Object>(
       context,
       MaterialPageRoute(builder: (_) => CreateEventScreen(event: _event)),
     );
-    if (updated == null || !mounted) return;
+    if (!mounted) return;
+
+    if (result is EventDeleted) {
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('${result.title} was deleted')));
+      return;
+    }
+    if (result is! CampusEvent) return;
+    final updated = result;
 
     if (updated.isCancelled) {
       Navigator.pop(context);

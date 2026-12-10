@@ -5,8 +5,11 @@ import 'package:provider/provider.dart';
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
 import 'providers/joined_events_provider.dart';
+import 'providers/profile_provider.dart';
 import 'screens/auth_gate.dart';
 import 'services/auth_service.dart';
+import 'services/comment_service.dart';
+import 'services/profile_service.dart';
 import 'utils/app_colors.dart';
 
 Future<void> main() async {
@@ -22,6 +25,17 @@ Future<void> main() async {
           create: (_) => AuthProvider(FirebaseAuthService()),
         ),
         ChangeNotifierProvider(create: (_) => JoinedEventsProvider()),
+        // One comment service for the whole app; each Discussion screen
+        // builds its own CommentsProvider on top of it.
+        Provider<CommentService>(create: (_) => FirestoreCommentService()),
+        // The profile follows whoever AuthProvider says is signed in.
+        ChangeNotifierProxyProvider<AuthProvider, ProfileProvider>(
+          // Not lazy, so the profile is already loading when someone signs
+          // in, before they open the Profile tab or post a comment.
+          lazy: false,
+          create: (_) => ProfileProvider(FirestoreProfileService()),
+          update: (_, auth, profile) => profile!..updateUser(auth.user),
+        ),
       ],
       child: const MyApp(),
     ),

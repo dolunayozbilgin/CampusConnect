@@ -1,4 +1,3 @@
-import '../models/event_comment.dart';
 import '../models/student.dart';
 
 // Placeholder students shown as attendees. Real data comes with Firebase.
@@ -16,36 +15,3 @@ const List<Student> sampleStudents = [
   Student(name: 'Selin Demir', faculty: 'Engineering', year: 1),
   Student(name: 'Burak Şahin', faculty: 'Arts', year: 2),
 ];
-
-// Comments per event id. Lists are mutable so new comments stay for the
-// rest of the session.
-final Map<String, List<EventComment>> sampleComments = {
-  'photo-walk': [
-    EventComment(
-      author: 'Dolunay Özbilgin',
-      text: 'Meet at North Gate at 16:00. Bring a camera or your phone!',
-      time: DateTime(2026, 11, 16, 10, 30),
-    ),
-    EventComment(
-      author: 'Emre Aksoy',
-      text: 'Is this suitable for beginners?',
-      time: DateTime(2026, 11, 16, 11, 5),
-    ),
-    EventComment(
-      author: 'Karya Sert',
-      text: 'Yes! I am joining with just my phone.',
-      time: DateTime(2026, 11, 16, 11, 12),
-    ),
-  ],
-  'film-night': [
-    EventComment(
-      author: 'Senih Kırmaç',
-      text: 'Which film are we watching?',
-      time: DateTime(2026, 11, 15, 18, 40),
-    ),
-  ],
-};
-
-List<EventComment> commentsFor(String eventId) {
-  return sampleComments.putIfAbsent(eventId, () => []);
-}

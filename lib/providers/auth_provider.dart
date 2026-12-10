@@ -44,6 +44,10 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> signOut() => _service.signOut();
 
+  Future<void> sendPasswordReset({required String email}) {
+    return _service.sendPasswordReset(email: email);
+  }
+
   void _onUserChanged(AppUser? user) {
     // Token refreshes arrive as the same user again. Nothing to redraw.
     if (!_initializing && user == _user) return;

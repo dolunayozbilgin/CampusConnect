@@ -21,6 +21,7 @@ class FakeAuthService implements AuthService {
     this.failure,
     this.signOutFailure,
     this.hold,
+    this.resetFailure,
   }) : _current = signedInUser;
 
   AppUser? _current;
@@ -41,6 +42,12 @@ class FakeAuthService implements AuthService {
   String? lastPassword;
   String? lastName;
   int signOutCalls = 0;
+
+  // When set, sendPasswordReset throws this instead of succeeding.
+  AuthFailure? resetFailure;
+
+  // Every address a reset link was requested for.
+  final List<String> resetEmails = [];
 
   @override
   AppUser? get currentUser => _current;
@@ -79,6 +86,14 @@ class FakeAuthService implements AuthService {
     final failure = signOutFailure;
     if (failure != null) throw failure;
     _set(null);
+  }
+
+  @override
+  Future<void> sendPasswordReset({required String email}) async {
+    resetEmails.add(email);
+    await hold?.future;
+    final failure = resetFailure;
+    if (failure != null) throw failure;
   }
 
   Future<AppUser> _finish(String email, String name) async {

@@ -1,3 +1,4 @@
+import 'package:campusconnect/data/sample_events.dart';
 import 'package:campusconnect/providers/auth_provider.dart';
 import 'package:campusconnect/providers/joined_events_provider.dart';
 import 'package:campusconnect/screens/my_events_screen.dart';
@@ -102,5 +103,18 @@ void main() {
 
     expect(find.text('Photography Walk'), findsOneWidget);
     expect(find.text('3 events you joined'), findsOneWidget);
+  });
+
+  testWidgets('a cancelled event is marked in the list', (tester) async {
+    final cancelled = sampleEvents[2].copyWith(isCancelled: true);
+    final attendance = FakeAttendanceService(
+      events: [cancelled],
+      joinedIds: {cancelled.id},
+    );
+    await tester.pumpWidget(_app(attendance));
+    await tester.pumpAndSettle();
+
+    expect(find.text(cancelled.title), findsOneWidget);
+    expect(find.text('Cancelled'), findsOneWidget);
   });
 }

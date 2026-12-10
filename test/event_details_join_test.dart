@@ -1,4 +1,5 @@
 import 'package:campusconnect/data/sample_events.dart';
+import 'package:campusconnect/models/campus_event.dart';
 import 'package:campusconnect/providers/auth_provider.dart';
 import 'package:campusconnect/providers/joined_events_provider.dart';
 import 'package:campusconnect/screens/event_details_screen.dart';
@@ -15,7 +16,7 @@ import 'support/fake_comment_service.dart';
 // Campus 5K: not joined yet and has free spots.
 final _event = sampleEvents[2];
 
-Widget _app(FakeAttendanceService attendance) {
+Widget _app(FakeAttendanceService attendance, {CampusEvent? event}) {
   return MultiProvider(
     providers: [
       ChangeNotifierProvider(
@@ -28,7 +29,7 @@ Widget _app(FakeAttendanceService attendance) {
       // Event Details shows the live comment count.
       Provider<CommentService>(create: (_) => FakeCommentService()),
     ],
-    child: MaterialApp(home: EventDetailsScreen(event: _event)),
+    child: MaterialApp(home: EventDetailsScreen(event: event ?? _event)),
   );
 }
 
@@ -78,5 +79,44 @@ void main() {
     expect(attendance.joinedIds, isNot(contains(_event.id)));
     expect(find.text('You left ${_event.title}'), findsOneWidget);
     expect(find.text('Join event'), findsOneWidget);
+  });
+
+  testWidgets('a cancelled event shows the notice and cannot be joined', (
+    tester,
+  ) async {
+    final attendance = FakeAttendanceService();
+    await tester.pumpWidget(
+      _app(attendance, event: _event.copyWith(isCancelled: true)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('This event was cancelled by the organizer.'),
+      findsOneWidget,
+    );
+    expect(find.text('Join event'), findsNothing);
+    final button = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Event cancelled'),
+        matching: find.bySubtype<ButtonStyleButton>(),
+      ),
+    );
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('someone who joined can remove a cancelled event', (
+    tester,
+  ) async {
+    final attendance = FakeAttendanceService(joinedIds: {_event.id});
+    await tester.pumpWidget(
+      _app(attendance, event: _event.copyWith(isCancelled: true)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Remove from My Events'));
+    await tester.pumpAndSettle();
+
+    expect(attendance.joinedIds, isNot(contains(_event.id)));
+    expect(find.text('Event cancelled'), findsOneWidget);
   });
 }

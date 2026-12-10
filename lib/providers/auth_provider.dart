@@ -34,7 +34,9 @@ class AuthProvider extends ChangeNotifier {
     return _service.signIn(email: email, password: password);
   }
 
-  Future<void> signUp({
+  // Returns the new account, so the caller can create the user's profile
+  // document under the same uid.
+  Future<AppUser> signUp({
     required String name,
     required String email,
     required String password,
@@ -43,6 +45,10 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> signOut() => _service.signOut();
+
+  Future<void> sendPasswordReset({required String email}) {
+    return _service.sendPasswordReset(email: email);
+  }
 
   void _onUserChanged(AppUser? user) {
     // Token refreshes arrive as the same user again. Nothing to redraw.

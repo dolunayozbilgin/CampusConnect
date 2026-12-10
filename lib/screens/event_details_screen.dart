@@ -1,23 +1,23 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/campus_event.dart';
+import '../models/event_comment.dart';
 import '../providers/joined_events_provider.dart';
+import '../services/attendance_service.dart';
+import '../services/comment_service.dart';
 import '../utils/app_colors.dart';
 import '../widgets/event_cover.dart';
 import '../widgets/event_date_tile.dart';
 import '../widgets/event_tag.dart';
-import '../data/sample_people.dart';
 import 'attendees_screen.dart';
 import 'create_event_screen.dart';
 import 'discussion_screen.dart';
 
 class EventDetailsScreen extends StatefulWidget {
-  const EventDetailsScreen({
-    super.key,
-    required this.event,
-    this.banner,
-  });
+  const EventDetailsScreen({super.key, required this.event, this.banner});
 
   final CampusEvent event;
   // Optional success banner to show on open, e.g. right after publishing.
@@ -32,6 +32,9 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
   // Edit Event can hand back a changed copy, so keep our own reference.
   late CampusEvent _event;
   SuccessBanner? _banner;
+  // True while a join or leave request is running.
+  bool _busy = false;
+  StreamSubscription<CampusEvent?>? _liveEvent;
 
   @override
   void initState() {
@@ -39,12 +42,39 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
     _event = widget.event;
     _banner = widget.banner;
     _going = _event.going;
+
+    // Follow the event in Firestore, so the going count changes as soon as
+    // anyone joins or leaves, not only this user.
+    _liveEvent = context
+        .read<JoinedEventsProvider>()
+        .eventUpdates(_event)
+        .listen((live) {
+          if (live == null || !mounted) return;
+          setState(() {
+            _event = live;
+            _going = live.going;
+          });
+        });
+  }
+
+  @override
+  void dispose() {
+    _liveEvent?.cancel();
+    super.dispose();
   }
 
   bool get _isFull => _going >= _event.capacity;
 
-  String get _commentLabel {
-    final count = commentsFor(_event.id).length;
+  // The live comment count from Firestore. It updates by itself when someone
+  // posts or deletes a comment on the Discussion screen.
+  late final Stream<List<EventComment>> _comments = context
+      .read<CommentService>()
+      .watchComments(widget.event.id);
+
+  String _commentLabel(AsyncSnapshot<List<EventComment>> snapshot) {
+    if (snapshot.hasError) return 'Unavailable';
+    if (!snapshot.hasData) return '...';
+    final count = snapshot.data!.length;
     return count == 1 ? '1 comment' : '$count comments';
   }
 
@@ -104,26 +134,32 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
     if (leave == true && mounted) _toggleJoin();
   }
 
-  void _toggleJoin() {
+  Future<void> _toggleJoin() async {
+    // Grab these before the await, the screen may be closed by then.
     final provider = context.read<JoinedEventsProvider>();
-    final joined = !provider.isJoined(_event);
-    if (joined) {
-      provider.join(_event);
-    } else {
-      provider.leave(_event);
+    final messenger = ScaffoldMessenger.of(context);
+    final joining = !provider.isJoined(_event);
+
+    setState(() => _busy = true);
+    String message;
+    try {
+      if (joining) {
+        await provider.join(_event);
+      } else {
+        await provider.leave(_event);
+      }
+      // No need to change _going here: the live event brings the new count.
+      message = joining
+          ? 'You joined ${_event.title}'
+          : 'You left ${_event.title}';
+    } on AttendanceFailure catch (failure) {
+      message = failure.message;
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    setState(() {
-      _going += joined ? 1 : -1;
-    });
-    ScaffoldMessenger.of(context)
+    messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            joined ? 'You joined ${_event.title}' : 'You left ${_event.title}',
-          ),
-        ),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -283,29 +319,24 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => AttendeesScreen(
-                      event: event,
-                      going: _going,
-                      includesMe: joined || event.isOrganizer,
-                    ),
+                    builder: (_) => AttendeesScreen(event: event),
                   ),
                 ),
               ),
               const SizedBox(height: 10),
-              _LinkRow(
-                icon: Icons.chat_bubble_outline,
-                label: 'Discussion',
-                value: _commentLabel,
-                onTap: () async {
-                  await Navigator.push(
+              StreamBuilder<List<EventComment>>(
+                stream: _comments,
+                builder: (context, snapshot) => _LinkRow(
+                  icon: Icons.chat_bubble_outline,
+                  label: 'Discussion',
+                  value: _commentLabel(snapshot),
+                  onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (_) => DiscussionScreen(event: event),
                     ),
-                  );
-                  // Comments may have been posted or deleted.
-                  if (mounted) setState(() {});
-                },
+                  ),
+                ),
               ),
             ],
           ),
@@ -347,8 +378,10 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                 )
               : joined
               ? OutlinedButton.icon(
-                  onPressed: _confirmLeave,
-                  icon: const Icon(Icons.check, size: 18),
+                  onPressed: _busy ? null : _confirmLeave,
+                  icon: _busy
+                      ? const _ButtonSpinner(color: AppColors.primary)
+                      : const Icon(Icons.check, size: 18),
                   label: const Text('Joined · Leave'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(50),
@@ -358,12 +391,36 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                   ),
                 )
               : FilledButton.icon(
-                  onPressed: _isFull ? null : _toggleJoin,
-                  icon: Icon(_isFull ? Icons.block : Icons.add, size: 18),
-                  label: Text(_isFull ? 'Event is full' : 'Join event'),
+                  onPressed: _isFull || _busy ? null : _toggleJoin,
+                  icon: _busy
+                      ? const _ButtonSpinner(color: Colors.white)
+                      : Icon(_isFull ? Icons.block : Icons.add, size: 18),
+                  label: Text(
+                    _busy
+                        ? 'Joining...'
+                        : _isFull
+                        ? 'Event is full'
+                        : 'Join event',
+                  ),
                 ),
         ),
       ),
+    );
+  }
+}
+
+// Small loading circle that fits where the button icon normally is.
+class _ButtonSpinner extends StatelessWidget {
+  const _ButtonSpinner({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 18,
+      height: 18,
+      child: CircularProgressIndicator(strokeWidth: 2, color: color),
     );
   }
 }

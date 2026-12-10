@@ -10,6 +10,34 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // users/{uid}: one profile per account (Profile, Edit profile,
+    // Complete your profile). Signed-in students can read profiles, because
+    // names are shown on events, but each person writes only their own.
+    match /users/{uid} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.interests is list;
+      allow delete: if false;
+    }
+
+    // events/{eventId}/comments/{commentId}: Discussion. Anyone signed in can
+    // read and post; a comment must carry the poster's own uid, and only its
+    // author can delete it. Comments are never edited.
+    match /events/{eventId}/comments/{commentId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.authorId == request.auth.uid
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500;
+      allow update: if false;
+      allow delete: if request.auth != null
+        && resource.data.authorId == request.auth.uid;
+    }
+
     // events/{eventId}: the feed, Create / Edit / Cancel Event, and Join /
     // Leave. Every signed-in student can read events. Only the organizer
     // (createdBy) can change an event's details; everyone else can only add

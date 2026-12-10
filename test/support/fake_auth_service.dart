@@ -2,10 +2,16 @@ import 'dart:async';
 
 import 'package:campusconnect/models/app_user.dart';
 import 'package:campusconnect/providers/auth_provider.dart';
+import 'package:campusconnect/providers/profile_provider.dart';
 import 'package:campusconnect/services/auth_failure.dart';
 import 'package:campusconnect/services/auth_service.dart';
+import 'package:campusconnect/services/comment_service.dart';
+import 'package:campusconnect/services/profile_service.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import 'fake_comment_service.dart';
+import 'fake_profile_service.dart';
 
 const testUser = AppUser(
   uid: 'test-uid',
@@ -21,6 +27,7 @@ class FakeAuthService implements AuthService {
     this.failure,
     this.signOutFailure,
     this.hold,
+    this.resetFailure,
   }) : _current = signedInUser;
 
   AppUser? _current;
@@ -41,6 +48,12 @@ class FakeAuthService implements AuthService {
   String? lastPassword;
   String? lastName;
   int signOutCalls = 0;
+
+  // When set, sendPasswordReset throws this instead of succeeding.
+  AuthFailure? resetFailure;
+
+  // Every address a reset link was requested for.
+  final List<String> resetEmails = [];
 
   @override
   AppUser? get currentUser => _current;
@@ -81,6 +94,14 @@ class FakeAuthService implements AuthService {
     _set(null);
   }
 
+  @override
+  Future<void> sendPasswordReset({required String email}) async {
+    resetEmails.add(email);
+    await hold?.future;
+    final failure = resetFailure;
+    if (failure != null) throw failure;
+  }
+
   Future<AppUser> _finish(String email, String name) async {
     await hold?.future;
     final failure = this.failure;
@@ -96,12 +117,30 @@ class FakeAuthService implements AuthService {
   }
 }
 
-// Wraps a screen the way main() does: the provider above MaterialApp.
-Widget authTestApp({required Widget home, FakeAuthService? service}) {
-  return ChangeNotifierProvider(
-    // Not lazy, so the provider is already listening when a test starts.
-    lazy: false,
-    create: (_) => AuthProvider(service ?? FakeAuthService()),
+// Wraps a screen the way main() does: the providers above MaterialApp, with
+// in-memory services instead of Firebase.
+Widget authTestApp({
+  required Widget home,
+  FakeAuthService? service,
+  ProfileService? profileService,
+  CommentService? commentService,
+}) {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider(
+        // Not lazy, so the provider is already listening when a test starts.
+        lazy: false,
+        create: (_) => AuthProvider(service ?? FakeAuthService()),
+      ),
+      Provider<CommentService>(
+        create: (_) => commentService ?? FakeCommentService(),
+      ),
+      ChangeNotifierProxyProvider<AuthProvider, ProfileProvider>(
+        lazy: false,
+        create: (_) => ProfileProvider(profileService ?? FakeProfileService()),
+        update: (_, auth, profile) => profile!..updateUser(auth.user),
+      ),
+    ],
     child: MaterialApp(home: home),
   );
 }

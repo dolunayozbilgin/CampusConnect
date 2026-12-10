@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
-import '../data/sample_events.dart';
 import '../models/campus_event.dart';
+import '../services/event_service.dart';
 import '../utils/app_colors.dart';
 import 'event_details_screen.dart';
 
@@ -42,6 +43,18 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
   TimeOfDay? _end;
   String _coverUrl = '';
   late final String _initialSnapshot;
+  // True while a save, publish or cancel request is running.
+  bool _saving = false;
+
+  // main.dart provides the Firestore service. Tests build the screen without
+  // it, so they fall back to the sample events.
+  late final EventService _service =
+      Provider.of<EventService?>(context, listen: false) ??
+      SampleEventService();
+
+  // Asked for once, so a second Publish after a failure does not create a
+  // duplicate event.
+  late final String _newEventId = _service.newEventId();
 
   bool get _isEditing => widget.event != null;
   int get _going => widget.event?.going ?? 0;
@@ -201,13 +214,26 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
     return details.isEmpty ? _location! : '$_location, $details';
   }
 
-  // Swap the old event for the new one so the feed shows the change.
-  void _replaceInList(CampusEvent updated) {
-    final index = sampleEvents.indexOf(widget.event!);
-    if (index != -1) sampleEvents[index] = updated;
+  // Runs one write with the buttons disabled. Returns false and shows the
+  // reason when it fails, so the form stays open with the user's input.
+  Future<bool> _run(Future<void> Function() write) async {
+    setState(() => _saving = true);
+    try {
+      await write();
+      return true;
+    } on EventWriteFailure catch (failure) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(failure.message)));
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
-  void _saveChanges() {
+  Future<void> _saveChanges() async {
     if (!_formKey.currentState!.validate()) return;
 
     final updated = widget.event!.copyWith(
@@ -220,7 +246,8 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
       imageUrl: _coverUrl,
       description: _descriptionController.text.trim(),
     );
-    _replaceInList(updated);
+    final saved = await _run(() => _service.updateEvent(updated));
+    if (!saved || !mounted) return;
     // Navigator.pop skips the PopScope guard, so no discard prompt here.
     Navigator.pop(context, updated);
   }
@@ -250,31 +277,34 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
     );
     if (confirmed != true || !mounted) return;
 
-    final cancelled = widget.event!.copyWith(isCancelled: true);
-    _replaceInList(cancelled);
-    Navigator.pop(context, cancelled);
+    final saved = await _run(() => _service.cancelEvent(widget.event!.id));
+    if (!saved || !mounted) return;
+    Navigator.pop(context, widget.event!.copyWith(isCancelled: true));
   }
 
-  void _publish() {
+  Future<void> _publish() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final event = CampusEvent(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+    // The service fills in the organizer, host and first attendee.
+    final draft = CampusEvent(
+      id: _newEventId,
       title: _titleController.text.trim(),
       category: _category!,
       day: _date!,
       timeRange: _timeRange,
       location: _fullLocation,
-      // The organizer counts as the first person going.
-      going: 1,
+      going: 0,
       capacity: int.parse(_capacityController.text.trim()),
       imageUrl: '',
       initials: const [],
       description: _descriptionController.text.trim(),
-      host: 'You',
-      isOrganizer: true,
+      host: '',
     );
-    sampleEvents.insert(0, event);
+    late final CampusEvent event;
+    final saved = await _run(() async {
+      event = await _service.createEvent(draft);
+    });
+    if (!saved || !mounted) return;
 
     Navigator.pushReplacement(
       context,
@@ -550,7 +580,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                     Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
-                        onPressed: _confirmCancelEvent,
+                        onPressed: _saving ? null : _confirmCancelEvent,
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.error,
                           padding: EdgeInsets.zero,
@@ -586,16 +616,25 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: FilledButton(
-                          onPressed: _saveChanges,
-                          child: const Text('Save changes'),
+                          onPressed: _saving ? null : _saveChanges,
+                          child: Text(_saving ? 'Saving...' : 'Save changes'),
                         ),
                       ),
                     ],
                   )
                 : FilledButton.icon(
-                    onPressed: _publish,
-                    icon: const Icon(Icons.arrow_forward, size: 18),
-                    label: const Text('Publish event'),
+                    onPressed: _saving ? null : _publish,
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.arrow_forward, size: 18),
+                    label: Text(_saving ? 'Publishing...' : 'Publish event'),
                   ),
           ),
         ),

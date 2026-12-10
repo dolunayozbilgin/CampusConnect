@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/campus_event.dart';
 import '../providers/joined_events_provider.dart';
+import '../services/attendance_service.dart';
 import '../utils/app_colors.dart';
 import '../utils/app_spacing.dart';
 import '../utils/app_text_styles.dart';
@@ -19,8 +20,11 @@ class MyEventsScreen extends StatefulWidget {
 class _MyEventsScreenState extends State<MyEventsScreen> {
   @override
   Widget build(BuildContext context) {
-    final events = context.watch<JoinedEventsProvider>().events;
-    final countLabel = events.length == 1
+    final provider = context.watch<JoinedEventsProvider>();
+    final events = provider.events;
+    final countLabel = provider.isLoading
+        ? 'Loading your events...'
+        : events.length == 1
         ? '1 event you joined'
         : '${events.length} events you joined';
 
@@ -38,16 +42,26 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
         ),
         const SizedBox(height: AppSpacing.md),
         Expanded(
-          child: events.isEmpty
+          child: provider.isLoading
+              ? const Center(
+                  child: CircularProgressIndicator(color: AppColors.primary),
+                )
+              : provider.error != null
+              ? _MyEventsError(
+                  message: provider.error!,
+                  onRetry: provider.retry,
+                )
+              : events.isEmpty
               ? const _EmptyMyEvents()
               : ListView.separated(
                   padding: AppSpacing.listPadding,
                   itemCount: events.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     return _MyEventCard(
                       event: events[index],
-                      onRemove: () => _confirmRemove(events[index], index),
+                      onRemove: () => _confirmRemove(events[index]),
                     );
                   },
                 ),
@@ -56,7 +70,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
     );
   }
 
-  void _confirmRemove(CampusEvent event, int index) {
+  void _confirmRemove(CampusEvent event) {
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -74,7 +88,7 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
             TextButton(
               onPressed: () {
                 Navigator.pop(dialogContext);
-                _removeEvent(event, index);
+                _removeEvent(event);
               },
               style: TextButton.styleFrom(foregroundColor: AppColors.error),
               child: const Text('Leave'),
@@ -85,21 +99,49 @@ class _MyEventsScreenState extends State<MyEventsScreen> {
     );
   }
 
-  void _removeEvent(CampusEvent event, int index) {
+  Future<void> _removeEvent(CampusEvent event) async {
+    // Grab these before the await, the tab may change in the meantime.
     final provider = context.read<JoinedEventsProvider>();
-    provider.leave(event);
+    final messenger = ScaffoldMessenger.of(context);
 
-    ScaffoldMessenger.of(context)
+    try {
+      await provider.leave(event);
+    } on AttendanceFailure catch (failure) {
+      _showMessage(messenger, failure.message);
+      return;
+    }
+
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text('Left ${event.title}'),
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () => provider.join(event, index: index),
+            // The list is sorted by date, so the event returns to its place.
+            onPressed: () => _undoLeave(provider, messenger, event),
           ),
         ),
       );
+  }
+
+  // Undo joins again, which can fail if someone took the last spot meanwhile.
+  Future<void> _undoLeave(
+    JoinedEventsProvider provider,
+    ScaffoldMessengerState messenger,
+    CampusEvent event,
+  ) async {
+    try {
+      await provider.join(event);
+    } on AttendanceFailure catch (failure) {
+      _showMessage(messenger, failure.message);
+    }
+  }
+
+  void _showMessage(ScaffoldMessengerState messenger, String message) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -179,6 +221,39 @@ class _MyEventCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Shown when the joined events could not be loaded, with a way to try again.
+class _MyEventsError extends StatelessWidget {
+  const _MyEventsError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.cloud_off_outlined,
+            size: 28,
+            color: AppColors.error,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.caption,
+          ),
+          const SizedBox(height: AppSpacing.md),
+          OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+        ],
       ),
     );
   }

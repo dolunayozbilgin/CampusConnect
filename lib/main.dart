@@ -8,6 +8,7 @@ import 'providers/joined_events_provider.dart';
 import 'providers/profile_provider.dart';
 import 'screens/auth_gate.dart';
 import 'services/attendance_service.dart';
+import 'services/attendee_service.dart';
 import 'services/auth_service.dart';
 import 'services/comment_service.dart';
 import 'services/event_service.dart';
@@ -33,6 +34,8 @@ Future<void> main() async {
             FirestoreAttendanceService(),
           ),
         ),
+        // Attendees reads who is going to an event through this service.
+        Provider<AttendeeService>(create: (_) => FirestoreAttendeeService()),
         // The feed reads its events from Firestore through this service.
         Provider<EventService>(create: (_) => FirestoreEventService()),
         // One comment service for the whole app; each Discussion screen

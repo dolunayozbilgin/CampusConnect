@@ -319,11 +319,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => AttendeesScreen(
-                      event: event,
-                      going: _going,
-                      includesMe: joined || event.isOrganizer,
-                    ),
+                    builder: (_) => AttendeesScreen(event: event),
                   ),
                 ),
               ),

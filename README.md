@@ -19,13 +19,16 @@ Developed for **CS310 – Mobile Application Development**, Sabancı University.
 ## Tech Stack
 
 - Flutter (Dart)
-- Firebase Authentication, Cloud Firestore, Firebase Storage
+- Provider (state management)
+- Firebase Authentication
+- Cloud Firestore
+- SharedPreferences (local user settings)
 
 ## Running the App
 
-**Flutter version:** 3.47.7 (stable channel, Dart 3.13.5)
+**Flutter version:** 3.50.0 (stable channel, Dart 3.14.0; compatible with Flutter 3.47.7+)
 
-1. Install Flutter 3.47.7 and check the setup with `flutter doctor`.
+1. Install Flutter 3.47.7 or newer and check the setup with `flutter doctor`.
 2. Clone the repository and open the project folder:
    ```bash
    git clone https://github.com/dolunayozbilgin/campusconnect.git
@@ -92,12 +95,14 @@ same category next time.
 
 On a debug run, when the feed opens after sign in, the app checks the `events`
 collection. If it is empty, the sample events from `lib/data/sample_events.dart`
-are written there once, so the feed is not empty on a fresh Firebase project.
+are written there once under the signed-in user's uid so the write satisfies
+`firestore.rules` and the feed is not empty on a fresh Firebase project.
 
 ## Authentication
 
-Sign up, log in and log out use Firebase Authentication with email and
-password (enable the **Email/Password** provider in the Firebase console).
+Sign up, log in, log out and password reset use Firebase Authentication with
+email and password (enable the **Email/Password** provider in the Firebase
+console).
 
 - `lib/services/auth_service.dart` is the only file that talks to
   `FirebaseAuth`. It returns an `AppUser` and turns Firebase errors into
@@ -109,38 +114,46 @@ password (enable the **Email/Password** provider in the Firebase console).
   the saved session is checked, then the event feed for a signed-in user and
   Login otherwise. A user who reopens the app stays signed in, and after
   logout Back cannot return to the app.
+- `lib/screens/reset_password_screen.dart` sends password reset emails through
+  Firebase Authentication (`sendPasswordResetEmail`).
 
-The data in the rest of the app is still placeholder data until each screen is
-connected to Cloud Firestore in the other Step 3 branches.
+## Firestore Data and Architecture
 
-## Profile and Discussion data
-
-Firestore layout used by these screens:
+Firestore layout used across the app:
 
 | Path | Fields | Written by |
 | --- | --- | --- |
 | `users/{uid}` | `name`, `email`, `major`, `year`, `bio`, `interests`, `createdAt` | Sign up (creates), Edit profile and Complete your profile (update) |
+| `events/{eventId}` | `title`, `description`, `category`, `location`, `start`, `end`, `capacity`, `hostName`, `imageUrl`, `createdBy`, `isCancelled`, `attendeeIds`, `createdAt` | Create Event (create), Edit Event (update / cancel / delete), Event Details and My Events (join / leave) |
 | `events/{eventId}/comments/{commentId}` | `text`, `authorId`, `authorName`, `createdAt` | Discussion (add, delete own) |
 
 The document id of `users/{uid}` is the Firebase Authentication uid, so each
 profile belongs to exactly one account. `major` is shown as Faculty on screen.
+Each event keeps its organizer's uid in `createdBy` and attendee uids in
+`attendeeIds`.
 
-- **Models:** `lib/models/user_profile.dart` and `lib/models/event_comment.dart`
-  convert to and from Firestore maps with `fromMap` / `toMap`. Missing or
-  wrong fields fall back to empty values instead of crashing.
-- **Services:** `lib/services/profile_service.dart` and
-  `lib/services/comment_service.dart` are the only files that touch Firestore
-  for this data. Writes time out after 10 seconds so a bad connection shows an
-  error instead of an endless spinner.
-- **State:** `ProfileProvider` follows the signed-in user from `AuthProvider`
-  and listens to their `users/{uid}` document, so a saved edit shows up on the
-  Profile tab and in new comments right away. Each Discussion screen creates a
-  `CommentsProvider` that listens to the event's comments; Event Details shows
-  the same live count.
-- **Screens:** Profile and Discussion show a loading indicator, an empty
-  message and an error message with **Try again**. Saving a profile, posting
-  and deleting a comment show a SnackBar.
-- **Security rules:** `firestore.rules` lets signed-in users read profiles and
-  comments, write only their own profile, post comments only under their own
-  uid and delete only their own comments. Paste the file into
-  **Firestore Database > Rules** in the Firebase console and publish it.
+- **Models (`lib/models/`):** `AppUser`, `CampusEvent`, `UserProfile`,
+  `EventComment` and `EventFilters`. Firestore models convert with
+  `fromMap` / `toMap` and guard against missing, null or unexpected field types
+  so malformed documents do not crash screens.
+- **Services (`lib/services/`):** `AuthService`, `EventService`,
+  `AttendanceService`, `AttendeeService`, `ProfileService`, `CommentService`
+  and `SettingsService`. Widgets never call Firebase or SharedPreferences
+  directly; Firestore writes time out after 10 seconds so poor connectivity
+  produces a readable error instead of an endless spinner.
+- **State management (`lib/providers/`):** `AuthProvider`, `EventsProvider`,
+  `JoinedEventsProvider`, `ProfileProvider` and `CommentsProvider` expose live
+  Firestore streams via Provider so changes propagate across screens without
+  manual refreshes.
+- **Screens & UX states:** Data-loading screens (Event Feed, My Events,
+  Attendees, Discussion and Profile) handle loading, empty and error states
+  with **Try again** actions. Actions such as creating/updating/cancelling/
+  deleting events, joining/leaving, saving a profile, and posting/deleting
+  comments show SnackBar feedback.
+- **Security rules (`firestore.rules`):** Protects `users/{uid}` (signed-in
+  read, owner-only write), `events/{eventId}` (signed-in read; organizer-only
+  create, edit, cancel and delete; signed-in students can only add/remove their
+  own uid in `attendeeIds` within capacity and while not cancelled) and
+  `events/{eventId}/comments/{commentId}` (signed-in read/create under own uid,
+  author-only delete). Paste `firestore.rules` into **Firestore Database >
+  Rules** in the Firebase console and publish it.

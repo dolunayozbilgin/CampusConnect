@@ -1,7 +1,7 @@
 import '../models/campus_event.dart';
 
-// Sample events. The feed uses them until Firestore is connected, and they
-// are also the data we will seed into the 'events' collection.
+// Sample events seeded into an empty Firestore 'events' collection on debug
+// runs and used by widget tests.
 final List<CampusEvent> sampleEvents = [
   CampusEvent(
     id: 'film-night',

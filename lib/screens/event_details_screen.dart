@@ -201,6 +201,10 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                 ),
                 const SizedBox(height: 12),
               ],
+              if (event.isCancelled) ...[
+                const _CancelledNotice(),
+                const SizedBox(height: 12),
+              ],
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: SizedBox(
@@ -364,10 +368,12 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                       color: AppColors.tagGreenText,
                     ),
                     const SizedBox(width: 8),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        "You're organizing",
-                        style: TextStyle(
+                        event.isCancelled
+                            ? 'You cancelled this event'
+                            : "You're organizing",
+                        style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: AppColors.tagGreenText,
@@ -386,6 +392,28 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                     ),
                   ],
                 )
+              // A cancelled event cannot be joined. Someone who had joined
+              // can still remove it from My Events, without a confirmation.
+              : event.isCancelled
+              ? joined
+                    ? OutlinedButton.icon(
+                        onPressed: _busy ? null : _toggleJoin,
+                        icon: _busy
+                            ? const _ButtonSpinner(color: AppColors.primary)
+                            : const Icon(Icons.close, size: 18),
+                        label: const Text('Remove from My Events'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      )
+                    : FilledButton.icon(
+                        onPressed: null,
+                        icon: const Icon(Icons.event_busy, size: 18),
+                        label: const Text('Event cancelled'),
+                      )
               : joined
               ? OutlinedButton.icon(
                   onPressed: _busy ? null : _confirmLeave,
@@ -414,6 +442,40 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                   ),
                 ),
         ),
+      ),
+    );
+  }
+}
+
+// Red notice at the top of a cancelled event. The event stays visible so
+// people who joined find out, but it can no longer be joined.
+class _CancelledNotice extends StatelessWidget {
+  const _CancelledNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.event_busy, size: 20, color: AppColors.error),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'This event was cancelled by the organizer.',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: AppColors.error,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

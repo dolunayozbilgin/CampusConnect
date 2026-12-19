@@ -8,14 +8,21 @@ import 'package:campusconnect/services/attendance_service.dart';
 // in memory and sends the new list after every join or leave, the same way
 // the Firestore stream does.
 class FakeAttendanceService implements AttendanceService {
-  FakeAttendanceService({Set<String>? joinedIds, this.failure})
-    : joinedIds =
-          joinedIds ??
-          sampleEvents
-              .where((event) => event.initials.contains('EA'))
-              .map((event) => event.id)
-              .toSet();
+  FakeAttendanceService({
+    Set<String>? joinedIds,
+    List<CampusEvent>? events,
+    this.failure,
+  }) : events = events ?? sampleEvents,
+       joinedIds =
+           joinedIds ??
+           sampleEvents
+               .where((event) => event.initials.contains('EA'))
+               .map((event) => event.id)
+               .toSet();
 
+  // All events the fake knows about, the sample events unless a test
+  // passes its own, e.g. a cancelled one.
+  final List<CampusEvent> events;
   final Set<String> joinedIds;
   final _changes = StreamController<List<CampusEvent>>.broadcast();
 
@@ -28,11 +35,11 @@ class FakeAttendanceService implements AttendanceService {
   List<String> requestedUids = [];
 
   List<CampusEvent> get _joined {
-    final events = sampleEvents
+    final joined = events
         .where((event) => joinedIds.contains(event.id))
         .toList();
-    events.sort((a, b) => a.start.compareTo(b.start));
-    return events;
+    joined.sort((a, b) => a.start.compareTo(b.start));
+    return joined;
   }
 
   @override

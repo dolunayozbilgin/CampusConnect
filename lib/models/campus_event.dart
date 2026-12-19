@@ -19,27 +19,36 @@ class CampusEvent {
   });
 
   // Builds an event from a Firestore document. Missing fields get safe defaults.
-  factory CampusEvent.fromMap(String id, Map<String, dynamic> map, {String? uid}) {
+  factory CampusEvent.fromMap(
+    String id,
+    Map<String, dynamic> map, {
+    String? uid,
+  }) {
     final start = _toDate(map['start']) ?? DateTime.now();
     final end = _toDate(map['end']) ?? start;
-    final attendees = List<String>.from(map['attendeeIds'] ?? []);
-    final createdBy = map['createdBy'] ?? '';
+    final attendees = map['attendeeIds'] is List
+        ? (map['attendeeIds'] as List).whereType<String>().toList()
+        : const <String>[];
+    final createdBy = _string(map['createdBy']);
+    final rawCategory = _string(map['category']);
 
     return CampusEvent(
       id: id,
-      title: map['title'] ?? '',
-      category: map['category'] ?? 'Social',
+      title: _string(map['title']),
+      category: rawCategory.isEmpty ? 'Social' : rawCategory,
       day: DateTime(start.year, start.month, start.day),
       timeRange: '${_hhmm(start)}–${_hhmm(end)}',
-      location: map['location'] ?? '',
+      location: _string(map['location']),
       going: attendees.length,
-      capacity: (map['capacity'] as num?)?.toInt() ?? 0,
-      imageUrl: map['imageUrl'] ?? '',
+      capacity: map['capacity'] is num ? (map['capacity'] as num).toInt() : 0,
+      imageUrl: _string(map['imageUrl']),
       initials: const [],
-      description: map['description'] ?? '',
-      host: map['hostName'] ?? '',
-      isOrganizer: uid != null && createdBy == uid,
-      isCancelled: map['isCancelled'] ?? false,
+      description: _string(map['description']),
+      host: _string(map['hostName']),
+      isOrganizer: uid != null && createdBy.isNotEmpty && createdBy == uid,
+      isCancelled: map['isCancelled'] is bool
+          ? map['isCancelled'] as bool
+          : false,
       createdBy: createdBy,
       attendeeIds: attendees,
     );
@@ -119,6 +128,9 @@ class CampusEvent {
     );
   }
 }
+
+String _string(Object? value, [String fallback = '']) =>
+    value is String ? value : fallback;
 
 // Firestore gives back a Timestamp, tests may pass a DateTime or a string.
 DateTime? _toDate(dynamic value) {

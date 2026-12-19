@@ -8,4 +8,12 @@ const List<String> filterCategories = [
   'Volunteering',
 ];
 
-const List<String> campusLocations = ['North Gate', 'Student Union'];
+const List<String> campusLocations = [
+  'FENS',
+  'FASS',
+  'FMAN',
+  'IC',
+  'UC',
+  'North Gate',
+  'Student Union',
+];

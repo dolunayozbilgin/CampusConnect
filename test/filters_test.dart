@@ -43,6 +43,14 @@ void main() {
     expect(filters.matches(fiveK), isFalse);
   });
 
+  test('location matches newly created campus building locations', () {
+    const filters = EventFilters(location: 'FENS');
+    final fensEvent = filmNight.copyWith(location: 'FENS, Room 204');
+
+    expect(filters.matches(fensEvent), isTrue);
+    expect(filters.matches(filmNight), isFalse);
+  });
+
   testWidgets('filter icon opens Filters and applies a category', (
     tester,
   ) async {
@@ -84,5 +92,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Campus Film Night'), findsOneWidget);
+  });
+
+  testWidgets('location dropdown includes Create Event campus locations', (
+    tester,
+  ) async {
+    await _openFilters(tester);
+
+    final dropdown = find.byType(DropdownButtonFormField<String?>);
+    await tester.ensureVisible(dropdown);
+    await tester.tap(dropdown);
+    await tester.pumpAndSettle();
+
+    expect(find.text('FENS'), findsOneWidget);
+    await tester.tap(find.text('FENS').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('FENS'), findsOneWidget);
   });
 }

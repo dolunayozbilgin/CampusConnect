@@ -45,6 +45,27 @@ void main() {
     expect(event.isCancelled, isFalse);
   });
 
+  test('fromMap falls back safely on unexpected field types', () {
+    final event = CampusEvent.fromMap('weird', {
+      'title': 123,
+      'category': '',
+      'capacity': 'twenty',
+      'isCancelled': 'yes',
+      'hostName': null,
+      'createdBy': '',
+      'attendeeIds': ['u1', 42, null],
+    }, uid: '');
+
+    expect(event.title, '');
+    expect(event.category, 'Social');
+    expect(event.capacity, 0);
+    expect(event.isCancelled, isFalse);
+    expect(event.host, '');
+    expect(event.isOrganizer, isFalse);
+    expect(event.attendeeIds, ['u1']);
+    expect(event.going, 1);
+  });
+
   test('toMap and fromMap give back the same event', () {
     final event = CampusEvent.fromMap('run', fullMap);
     final again = CampusEvent.fromMap('run', event.toMap());

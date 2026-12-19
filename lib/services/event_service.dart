@@ -74,17 +74,20 @@ class FirestoreEventService implements EventService {
   // has something to show on a fresh Firebase project.
   @override
   Future<void> seedSampleEvents() async {
-    final existing = await _events.limit(1).get();
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return;
+
+    final existing = await _events.limit(1).get().timeout(_timeout);
     if (existing.docs.isNotEmpty) return;
 
     final batch = _db.batch();
     for (final event in sampleEvents) {
       batch.set(_events.doc(event.id), {
-        ...event.toMap(),
+        ...seededEventMap(event, uid),
         'createdAt': FieldValue.serverTimestamp(),
       });
     }
-    await batch.commit();
+    await batch.commit().timeout(_timeout);
   }
 
   @override
@@ -205,6 +208,16 @@ class SampleEventService implements EventService {
   Future<void> deleteEvent(String eventId) async {
     sampleEvents.removeWhere((e) => e.id == eventId);
   }
+}
+
+// Builds a rules-compliant Firestore map for a seeded sample event.
+Map<String, dynamic> seededEventMap(CampusEvent event, String uid) {
+  return {
+    ...event.toMap(),
+    'createdBy': uid,
+    'attendeeIds': [uid],
+    'isCancelled': false,
+  };
 }
 
 // The draft as the organizer's own event: they are its creator, its host and

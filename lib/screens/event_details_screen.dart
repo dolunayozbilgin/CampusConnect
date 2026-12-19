@@ -12,6 +12,7 @@ import '../utils/app_colors.dart';
 import '../widgets/event_cover.dart';
 import '../widgets/event_date_tile.dart';
 import '../widgets/event_tag.dart';
+import '../widgets/initials_avatar.dart';
 import 'attendees_screen.dart';
 import 'create_event_screen.dart';
 import 'discussion_screen.dart';
@@ -54,7 +55,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
             _event = live;
             _going = live.going;
           });
-        });
+        }, onError: (_) {});
   }
 
   @override
@@ -114,11 +115,6 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
     });
   }
 
-  // "Photography Society" -> "PS"
-  String _initialsOf(String name) {
-    return name.split(' ').take(2).map((word) => word[0]).join();
-  }
-
   Future<void> _confirmLeave() async {
     final leave = await showDialog<bool>(
       context: context,
@@ -176,6 +172,10 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
   Widget build(BuildContext context) {
     final event = _event;
     final joined = context.watch<JoinedEventsProvider>().isJoined(event);
+    final hostName = event.host.trim().isEmpty
+        ? 'Campus organizer'
+        : event.host.trim();
+    final hostInitials = initialsOf(hostName);
 
     return Scaffold(
       appBar: AppBar(
@@ -293,7 +293,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                     radius: 22,
                     backgroundColor: AppColors.tagGreen,
                     child: Text(
-                      _initialsOf(event.host),
+                      hostInitials.isEmpty ? '?' : hostInitials,
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -314,7 +314,7 @@ class _EventDetailsScreenState extends State<EventDetailsScreen> {
                           ),
                         ),
                         Text(
-                          event.host,
+                          hostName,
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,

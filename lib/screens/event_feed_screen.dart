@@ -18,7 +18,11 @@ import 'my_events_screen.dart';
 import 'profile_screen.dart';
 
 class EventFeedScreen extends StatefulWidget {
-  const EventFeedScreen({super.key});
+  const EventFeedScreen({super.key, this.now});
+
+  // The current time, used to hide events that already ended. Tests pass a
+  // fixed time so the sample events stay visible on any day.
+  final DateTime Function()? now;
 
   @override
   State<EventFeedScreen> createState() => _EventFeedScreenState();
@@ -67,9 +71,12 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
 
   List<CampusEvent> _visible(List<CampusEvent> all) {
     final query = _query.trim().toLowerCase();
+    final now = (widget.now ?? DateTime.now)();
     return all.where((event) {
       // Cancelled events only show up in My Events.
       if (event.isCancelled) return false;
+      // Past events only show up in My Events.
+      if (event.end.isBefore(now)) return false;
       final categoryOk = _category == 'All' || event.category == _category;
       if (!categoryOk) return false;
       if (!_filters.matches(event)) return false;

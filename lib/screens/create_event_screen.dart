@@ -1,17 +1,26 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../models/campus_event.dart';
 import '../services/event_service.dart';
 import '../utils/app_colors.dart';
+import '../widgets/event_cover.dart';
 import 'event_details_screen.dart';
 
 class CreateEventScreen extends StatefulWidget {
-  const CreateEventScreen({super.key, this.event});
+  const CreateEventScreen({super.key, this.event, this.pickCover});
 
   /// When set, the form opens in Edit Event mode for this event and pops
   /// with the updated (or cancelled) event, or with [EventDeleted].
   final CampusEvent? event;
+
+  /// Picks the cover photo and returns its bytes, or null if the organizer
+  /// closed the picker. The app opens the phone's gallery; tests pass a fake.
+  final Future<Uint8List?> Function()? pickCover;
 
   @override
   State<CreateEventScreen> createState() => _CreateEventScreenState();
@@ -251,7 +260,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
       timeRange: _timeRange,
       location: _fullLocation,
       capacity: int.parse(_capacityController.text.trim()),
-      imageUrl: _coverUrl,
+      imageUrl: _coverUrl.isEmpty ? defaultCoverFor(_category) : _coverUrl,
       description: _descriptionController.text.trim(),
     );
     final saved = await _run(() => _service.updateEvent(updated));
@@ -333,7 +342,7 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
       location: _fullLocation,
       going: 0,
       capacity: int.parse(_capacityController.text.trim()),
-      imageUrl: '',
+      imageUrl: _coverUrl.isEmpty ? defaultCoverFor(_category) : _coverUrl,
       initials: const [],
       description: _descriptionController.text.trim(),
       host: '',
@@ -607,10 +616,11 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
 
                   const _Label('Cover image (optional)'),
                   if (_coverUrl.isEmpty)
-                    _UploadCoverTile(onTap: _coverComingSoon)
+                    _UploadCoverTile(onTap: _pickCover)
                   else
                     _CurrentCoverTile(
-                      onReplace: _coverComingSoon,
+                      url: _coverUrl,
+                      onReplace: _pickCover,
                       onRemove: () => setState(() => _coverUrl = ''),
                     ),
                   if (_isEditing) ...[
@@ -691,12 +701,43 @@ class _CreateEventScreenState extends State<CreateEventScreen> {
     );
   }
 
-  void _coverComingSoon() {
+  // Lets the organizer pick a cover photo from the phone. The photo is shrunk
+  // and kept as a data URL in the event's imageUrl, so it is saved to
+  // Firestore together with the rest of the event.
+  Future<void> _pickCover() async {
+    try {
+      final bytes = await (widget.pickCover ?? _pickFromGallery)();
+      if (bytes == null || !mounted) return;
+      if (bytes.length > maxCoverBytes) {
+        _showCoverMessage(
+          'That photo is too large. Please choose another one.',
+        );
+        return;
+      }
+      setState(() {
+        _coverUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+      });
+    } catch (_) {
+      if (mounted) _showCoverMessage('Could not open your photos. Try again.');
+    }
+  }
+
+  // Opens the gallery and shrinks the photo so it fits in one Firestore
+  // document next to the event's other fields.
+  static Future<Uint8List?> _pickFromGallery() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 900,
+      maxHeight: 900,
+      imageQuality: 60,
+    );
+    return file?.readAsBytes();
+  }
+
+  void _showCoverMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Cover upload is coming soon')),
-      );
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 }
 
@@ -769,8 +810,13 @@ class _UploadCoverTile extends StatelessWidget {
 }
 
 class _CurrentCoverTile extends StatelessWidget {
-  const _CurrentCoverTile({required this.onReplace, required this.onRemove});
+  const _CurrentCoverTile({
+    required this.url,
+    required this.onReplace,
+    required this.onRemove,
+  });
 
+  final String url;
   final VoidCallback onReplace;
   final VoidCallback onRemove;
 
@@ -785,10 +831,13 @@ class _CurrentCoverTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.photo_camera_outlined,
-            size: 20,
-            color: AppColors.textSecondary,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: EventCover(url: url, height: 44),
+            ),
           ),
           const SizedBox(width: 10),
           const Expanded(
@@ -810,3 +859,25 @@ class _CurrentCoverTile extends StatelessWidget {
     );
   }
 }
+
+// The largest cover photo we keep. A Firestore document holds at most 1 MB,
+// and the photo is stored inside the event document as base64 text.
+const maxCoverBytes = 600 * 1024;
+
+// When the organizer adds no cover photo, the event gets one that matches its
+// category, so the feed never shows an empty cover.
+const _defaultCovers = {
+  'Arts':
+      'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=900&h=600&q=70',
+  'Social':
+      'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=900&h=600&q=70',
+  'Sports':
+      'https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?auto=format&fit=crop&w=900&h=600&q=70',
+  'Academic':
+      'https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=900&h=600&q=70',
+  'Volunteering':
+      'https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=900&h=600&q=70',
+};
+
+String defaultCoverFor(String? category) =>
+    _defaultCovers[category] ?? _defaultCovers['Social']!;

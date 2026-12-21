@@ -130,7 +130,10 @@ Firestore layout used across the app:
 The document id of `users/{uid}` is the Firebase Authentication uid, so each
 profile belongs to exactly one account. `major` is shown as Faculty on screen.
 Each event keeps its organizer's uid in `createdBy` and attendee uids in
-`attendeeIds`.
+`attendeeIds`. `imageUrl` holds either a cover photo the organizer picked on
+the phone (shrunk and stored as a base64 `data:` URL, at most 600 KB) or, when
+no photo is picked, a stock photo that matches the event's category. The Event
+Feed only lists events that have not ended yet.
 
 - **Models (`lib/models/`):** `AppUser`, `CampusEvent`, `UserProfile`,
   `EventComment` and `EventFilters`. Firestore models convert with

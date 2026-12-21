@@ -65,7 +65,9 @@ void main() {
   testWidgets('event feed lists cards and can filter them away', (
     tester,
   ) async {
-    await tester.pumpWidget(const MaterialApp(home: EventFeedScreen()));
+    await tester.pumpWidget(
+      const MaterialApp(home: EventFeedScreen(now: _beforeSampleEvents)),
+    );
     await tester.pump();
 
     expect(find.text('Campus Film Night'), findsOneWidget);
@@ -96,3 +98,6 @@ void main() {
     expect(find.text('Campus Film Night'), findsNothing);
   });
 }
+
+// A day before every sample event, so none of them counts as ended.
+DateTime _beforeSampleEvents() => DateTime(2026, 12, 1);

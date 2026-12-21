@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:campusconnect/data/sample_events.dart';
 import 'package:campusconnect/models/campus_event.dart';
@@ -16,6 +19,12 @@ import 'support/fake_attendance_service.dart';
 import 'support/fake_auth_service.dart';
 import 'support/fake_comment_service.dart';
 import 'support/fake_event_service.dart';
+import 'support/quiet_http.dart';
+
+// A real 1x1 PNG, so the cover preview can decode it.
+final _tinyPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
 
 final _myEvent = CampusEvent(
   id: 'ev-1',
@@ -121,6 +130,11 @@ Future<void> _pickTime(WidgetTester tester, int index, int hour) async {
 }
 
 void main() {
+  // Default cover photos are network images; keep tests off the network.
+  setUpAll(() {
+    HttpOverrides.global = QuietHttpOverrides();
+  });
+
   group('Edit Event', () {
     testWidgets('Save changes writes the edited fields and returns them', (
       tester,
@@ -404,6 +418,91 @@ void main() {
 
       expect(service.idRequests, 1);
       expect(service.created.single.id, 'event-0');
+    });
+
+    testWidgets('Publish without a cover uses a photo for the category', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final service = FakeEventService();
+      await tester.pumpWidget(_app(service, const CreateEventScreen()));
+
+      await fillForm(tester);
+      await tester.tap(find.text('Publish event'));
+      await tester.pumpAndSettle();
+
+      expect(service.created.single.imageUrl, defaultCoverFor('Academic'));
+    });
+
+    testWidgets('an uploaded cover photo is saved with the event', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final service = FakeEventService();
+      await tester.pumpWidget(
+        _app(service, CreateEventScreen(pickCover: () async => _tinyPng)),
+      );
+
+      await fillForm(tester);
+      final upload = find.text('Upload cover image');
+      await tester.ensureVisible(upload);
+      await tester.tap(upload);
+      await tester.pumpAndSettle();
+      expect(find.text('Current cover'), findsOneWidget);
+
+      await tester.tap(find.text('Publish event'));
+      await tester.pumpAndSettle();
+
+      expect(
+        service.created.single.imageUrl,
+        'data:image/jpeg;base64,${base64Encode(_tinyPng)}',
+      );
+    });
+
+    testWidgets('a photo that is too large is not used', (tester) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final service = FakeEventService();
+      final tooLarge = Uint8List(maxCoverBytes + 1);
+      await tester.pumpWidget(
+        _app(service, CreateEventScreen(pickCover: () async => tooLarge)),
+      );
+
+      final upload = find.text('Upload cover image');
+      await tester.ensureVisible(upload);
+      await tester.tap(upload);
+      await tester.pump();
+
+      expect(
+        find.text('That photo is too large. Please choose another one.'),
+        findsOneWidget,
+      );
+      expect(find.text('Current cover'), findsNothing);
+    });
+
+    testWidgets('closing the picker keeps the form without a cover', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 2400);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final service = FakeEventService();
+      await tester.pumpWidget(
+        _app(service, CreateEventScreen(pickCover: () async => null)),
+      );
+
+      final upload = find.text('Upload cover image');
+      await tester.ensureVisible(upload);
+      await tester.tap(upload);
+      await tester.pump();
+
+      expect(find.text('Upload cover image'), findsOneWidget);
+      expect(find.text('Current cover'), findsNothing);
     });
   });
 

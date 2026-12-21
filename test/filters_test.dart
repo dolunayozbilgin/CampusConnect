@@ -4,8 +4,13 @@ import 'package:campusconnect/screens/event_feed_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+// A day before every sample event, so none of them counts as ended.
+DateTime _beforeSampleEvents() => DateTime(2026, 12, 1);
+
 Future<void> _openFilters(WidgetTester tester) async {
-  await tester.pumpWidget(const MaterialApp(home: EventFeedScreen()));
+  await tester.pumpWidget(
+    const MaterialApp(home: EventFeedScreen(now: _beforeSampleEvents)),
+  );
   await tester.pump();
   await tester.tap(find.byTooltip('Filters'));
   await tester.pumpAndSettle();

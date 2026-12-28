@@ -44,11 +44,13 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
   String _query = '';
   EventFilters _filters = const EventFilters();
   final _settings = SettingsService();
+  List<String> _recent = [];
 
   @override
   void initState() {
     super.initState();
     _loadSavedCategory();
+    _loadRecentSearches();
   }
 
   // Opens the feed on the category the user picked last time.
@@ -56,6 +58,29 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
     final saved = await _settings.loadCategory();
     if (!mounted || !_categories.contains(saved)) return;
     setState(() => _category = saved);
+  }
+
+  Future<void> _loadRecentSearches() async {
+    final saved = await _settings.loadRecentSearches();
+    if (!mounted) return;
+    setState(() => _recent = saved);
+  }
+
+  Future<void> _saveSearch(String search) async {
+    final updated = await _settings.addRecentSearch(search);
+    if (!mounted) return;
+    setState(() => _recent = updated);
+  }
+
+  void _useRecentSearch(String search) {
+    _searchController.text = search;
+    setState(() => _query = search);
+    _saveSearch(search);
+  }
+
+  void _clearRecentSearches() {
+    setState(() => _recent = []);
+    _settings.clearRecentSearches();
   }
 
   void _selectCategory(String name) {
@@ -168,6 +193,45 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
     );
   }
 
+  // Last searches as chips under the search box. Tapping one runs it again.
+  Widget _buildRecentSearches() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
+      child: Row(
+        children: [
+          const Icon(Icons.history, size: 16, color: AppColors.textSecondary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: SizedBox(
+              height: 32,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _recent.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  final search = _recent[index];
+                  return ActionChip(
+                    label: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 140),
+                      child: Text(search, overflow: TextOverflow.ellipsis),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onPressed: () => _useRecentSearch(search),
+                  );
+                },
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _clearRecentSearches,
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFeedContent(EventsProvider provider) {
     final events = _visible(provider.events);
     final countLabel = provider.isLoading
@@ -211,6 +275,8 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
           child: TextField(
             controller: _searchController,
             onChanged: (value) => setState(() => _query = value),
+            onSubmitted: _saveSearch,
+            textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Search campus events',
               prefixIcon: const Icon(Icons.search, size: 20),
@@ -227,6 +293,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
             ),
           ),
         ),
+        if (_query.isEmpty && _recent.isNotEmpty) _buildRecentSearches(),
         const SizedBox(height: 14),
         SizedBox(
           height: 40,

@@ -14,10 +14,13 @@ class EventsProvider extends ChangeNotifier {
 
   final EventService _service;
   StreamSubscription<List<CampusEvent>>? _subscription;
+  StreamSubscription<bool>? _offlineSubscription;
 
   List<CampusEvent> events = [];
   bool isLoading = true;
   String? error;
+  // True when the list may be out of date because it came from the cache.
+  bool isOffline = false;
 
   void _listen() {
     _subscription?.cancel();
@@ -32,6 +35,17 @@ class EventsProvider extends ChangeNotifier {
         isLoading = false;
         error = 'Could not load events. Please try again.';
         notifyListeners();
+      },
+    );
+
+    _offlineSubscription?.cancel();
+    _offlineSubscription = _service.watchOffline().listen(
+      (offline) {
+        isOffline = offline;
+        notifyListeners();
+      },
+      onError: (Object e) {
+        // The banner is only extra information, the feed keeps working.
       },
     );
   }
@@ -56,6 +70,7 @@ class EventsProvider extends ChangeNotifier {
   @override
   void dispose() {
     _subscription?.cancel();
+    _offlineSubscription?.cancel();
     super.dispose();
   }
 }

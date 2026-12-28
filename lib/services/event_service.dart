@@ -10,6 +10,10 @@ abstract class EventService {
   // Every event, sorted by start time. Emits again whenever Firestore changes.
   Stream<List<CampusEvent>> streamEvents();
 
+  // True while the events come from the copy Firestore keeps on the phone,
+  // for example when there is no connection. The feed shows a banner then.
+  Stream<bool> watchOffline();
+
   // Puts the sample events into an empty data source (used while developing).
   Future<void> seedSampleEvents();
 
@@ -68,6 +72,16 @@ class FirestoreEventService implements EventService {
           .map((doc) => CampusEvent.fromMap(doc.id, doc.data(), uid: uid))
           .toList();
     });
+  }
+
+  @override
+  Stream<bool> watchOffline() {
+    // Metadata changes are needed, otherwise going online again with the
+    // same data would not send a new value.
+    return _events
+        .snapshots(includeMetadataChanges: true)
+        .map((query) => query.metadata.isFromCache)
+        .distinct();
   }
 
   // Fills an empty 'events' collection with the sample events, so the feed
@@ -176,6 +190,9 @@ class SampleEventService implements EventService {
   Stream<List<CampusEvent>> streamEvents() async* {
     yield sampleEvents;
   }
+
+  @override
+  Stream<bool> watchOffline() => Stream.value(false);
 
   @override
   Future<void> seedSampleEvents() async {}

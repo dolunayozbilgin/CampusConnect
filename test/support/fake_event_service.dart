@@ -6,7 +6,10 @@ import 'package:campusconnect/services/event_service.dart';
 // An EventService that keeps everything in memory and records each write,
 // so widget tests can check what Create and Edit Event saved.
 class FakeEventService implements EventService {
-  FakeEventService({this.failure, this.hold});
+  FakeEventService({this.failure, this.hold, this.offline = false});
+
+  // What watchOffline reports, so a test can show the offline banner.
+  final bool offline;
 
   // When set, every write throws this instead of succeeding.
   EventWriteFailure? failure;
@@ -26,6 +29,9 @@ class FakeEventService implements EventService {
   Stream<List<CampusEvent>> streamEvents() async* {
     yield created;
   }
+
+  @override
+  Stream<bool> watchOffline() => Stream.value(offline);
 
   @override
   Future<void> seedSampleEvents() async {}

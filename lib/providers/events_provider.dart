@@ -42,7 +42,7 @@ class EventsProvider extends ChangeNotifier {
     try {
       await _service.seedSampleEvents();
     } catch (e) {
-      debugPrint('Seeding skipped: $e');
+      // Seeding is only for development. The feed still works without it.
     }
   }
 

@@ -345,6 +345,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
             ],
           ),
         ),
+        if (provider.isOffline) const _OfflineBanner(),
         Expanded(
           child: provider.isLoading
               ? const Center(child: CircularProgressIndicator())
@@ -603,6 +604,35 @@ class _EventCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Shown while the events come from the phone's cache instead of the server.
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.cloud_off, size: 18, color: AppColors.primary),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              "You're offline. Events may be out of date.",
+              style: TextStyle(fontSize: 13, color: AppColors.textPrimary),
+            ),
+          ),
+        ],
       ),
     );
   }

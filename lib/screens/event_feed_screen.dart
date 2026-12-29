@@ -45,6 +45,9 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
   EventFilters _filters = const EventFilters();
   final _settings = SettingsService();
   List<String> _recent = [];
+  // Set once the user picks a category, so the saved one loading late
+  // does not replace it.
+  bool _pickedCategory = false;
 
   @override
   void initState() {
@@ -56,7 +59,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
   // Opens the feed on the category the user picked last time.
   Future<void> _loadSavedCategory() async {
     final saved = await _settings.loadCategory();
-    if (!mounted || !_categories.contains(saved)) return;
+    if (!mounted || _pickedCategory || !_categories.contains(saved)) return;
     setState(() => _category = saved);
   }
 
@@ -84,6 +87,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
   }
 
   void _selectCategory(String name) {
+    _pickedCategory = true;
     setState(() => _category = name);
     _settings.saveCategory(name);
   }
@@ -113,6 +117,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
 
   void _clearFilters() {
     _searchController.clear();
+    _pickedCategory = true;
     setState(() {
       _query = '';
       _category = 'All';

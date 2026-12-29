@@ -14,10 +14,13 @@ class EventsProvider extends ChangeNotifier {
 
   final EventService _service;
   StreamSubscription<List<CampusEvent>>? _subscription;
+  StreamSubscription<bool>? _offlineSubscription;
 
   List<CampusEvent> events = [];
   bool isLoading = true;
   String? error;
+  // True when the list may be out of date because it came from the cache.
+  bool isOffline = false;
 
   void _listen() {
     _subscription?.cancel();
@@ -34,6 +37,17 @@ class EventsProvider extends ChangeNotifier {
         notifyListeners();
       },
     );
+
+    _offlineSubscription?.cancel();
+    _offlineSubscription = _service.watchOffline().listen(
+      (offline) {
+        isOffline = offline;
+        notifyListeners();
+      },
+      onError: (Object e) {
+        // The banner is only extra information, the feed keeps working.
+      },
+    );
   }
 
   // The feed only opens after sign in, so Firestore rules allow this write.
@@ -42,7 +56,7 @@ class EventsProvider extends ChangeNotifier {
     try {
       await _service.seedSampleEvents();
     } catch (e) {
-      debugPrint('Seeding skipped: $e');
+      // Seeding is only for development. The feed still works without it.
     }
   }
 
@@ -56,6 +70,7 @@ class EventsProvider extends ChangeNotifier {
   @override
   void dispose() {
     _subscription?.cancel();
+    _offlineSubscription?.cancel();
     super.dispose();
   }
 }

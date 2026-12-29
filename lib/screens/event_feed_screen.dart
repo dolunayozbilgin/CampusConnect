@@ -44,21 +44,50 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
   String _query = '';
   EventFilters _filters = const EventFilters();
   final _settings = SettingsService();
+  List<String> _recent = [];
+  // Set once the user picks a category, so the saved one loading late
+  // does not replace it.
+  bool _pickedCategory = false;
 
   @override
   void initState() {
     super.initState();
     _loadSavedCategory();
+    _loadRecentSearches();
   }
 
   // Opens the feed on the category the user picked last time.
   Future<void> _loadSavedCategory() async {
     final saved = await _settings.loadCategory();
-    if (!mounted || !_categories.contains(saved)) return;
+    if (!mounted || _pickedCategory || !_categories.contains(saved)) return;
     setState(() => _category = saved);
   }
 
+  Future<void> _loadRecentSearches() async {
+    final saved = await _settings.loadRecentSearches();
+    if (!mounted) return;
+    setState(() => _recent = saved);
+  }
+
+  Future<void> _saveSearch(String search) async {
+    final updated = await _settings.addRecentSearch(search);
+    if (!mounted) return;
+    setState(() => _recent = updated);
+  }
+
+  void _useRecentSearch(String search) {
+    _searchController.text = search;
+    setState(() => _query = search);
+    _saveSearch(search);
+  }
+
+  void _clearRecentSearches() {
+    setState(() => _recent = []);
+    _settings.clearRecentSearches();
+  }
+
   void _selectCategory(String name) {
+    _pickedCategory = true;
     setState(() => _category = name);
     _settings.saveCategory(name);
   }
@@ -88,6 +117,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
 
   void _clearFilters() {
     _searchController.clear();
+    _pickedCategory = true;
     setState(() {
       _query = '';
       _category = 'All';
@@ -168,6 +198,45 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
     );
   }
 
+  // Last searches as chips under the search box. Tapping one runs it again.
+  Widget _buildRecentSearches() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 10, 8, 0),
+      child: Row(
+        children: [
+          const Icon(Icons.history, size: 16, color: AppColors.textSecondary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: SizedBox(
+              height: 32,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _recent.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  final search = _recent[index];
+                  return ActionChip(
+                    label: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 140),
+                      child: Text(search, overflow: TextOverflow.ellipsis),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    onPressed: () => _useRecentSearch(search),
+                  );
+                },
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: _clearRecentSearches,
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFeedContent(EventsProvider provider) {
     final events = _visible(provider.events);
     final countLabel = provider.isLoading
@@ -211,6 +280,8 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
           child: TextField(
             controller: _searchController,
             onChanged: (value) => setState(() => _query = value),
+            onSubmitted: _saveSearch,
+            textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               hintText: 'Search campus events',
               prefixIcon: const Icon(Icons.search, size: 20),
@@ -227,6 +298,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
             ),
           ),
         ),
+        if (_query.isEmpty && _recent.isNotEmpty) _buildRecentSearches(),
         const SizedBox(height: 14),
         SizedBox(
           height: 40,
@@ -278,6 +350,7 @@ class _EventFeedScreenState extends State<EventFeedScreen> {
             ],
           ),
         ),
+        if (provider.isOffline) const _OfflineBanner(),
         Expanded(
           child: provider.isLoading
               ? const Center(child: CircularProgressIndicator())
@@ -536,6 +609,35 @@ class _EventCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// Shown while the events come from the phone's cache instead of the server.
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.cloud_off, size: 18, color: AppColors.primary),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              "You're offline. Events may be out of date.",
+              style: TextStyle(fontSize: 13, color: AppColors.textPrimary),
+            ),
+          ),
+        ],
       ),
     );
   }

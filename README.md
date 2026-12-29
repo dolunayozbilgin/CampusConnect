@@ -91,6 +91,17 @@ The feed remembers the last category chip the user picked (All, Arts, Sports...)
 with SharedPreferences (`lib/services/settings_service.dart`), so it opens on the
 same category next time.
 
+The last 5 searches typed on the feed are saved too (`recent_searches`). They
+show as chips under the search box, and tapping one runs it again. Broken or
+missing saved values fall back to 'All' and an empty list.
+
+### Offline
+
+Firestore keeps a copy of the loaded events on the phone. Without a
+connection the feed still shows them, with a "You're offline" banner because
+they may be out of date. When the connection is back Firestore sends the new
+data and the banner goes away (`EventService.watchOffline`).
+
 ### Sample events
 
 On a debug run, when the feed opens after sign in, the app checks the `events`

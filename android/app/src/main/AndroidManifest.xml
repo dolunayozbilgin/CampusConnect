@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Login and events need Firebase, so release builds need internet. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="campusconnect"
         android:name="${applicationName}"

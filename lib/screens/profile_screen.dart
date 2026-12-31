@@ -22,6 +22,8 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  bool _loggingOut = false;
+
   // Edit profile saves through ProfileProvider. This screen listens to the
   // same provider, so it shows the new values as soon as they are saved.
   void _openEditProfile(UserProfile profile) {
@@ -46,6 +48,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _confirmLogOut() {
+    if (_loggingOut) return;
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -58,6 +61,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           TextButton(
             onPressed: () {
+              if (_loggingOut) return;
               Navigator.pop(dialogContext);
               _logOut();
             },
@@ -70,6 +74,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _logOut() async {
+    if (_loggingOut) return;
+    setState(() => _loggingOut = true);
+
     // Grab these before the await, because this screen is gone afterwards.
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -78,12 +85,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       await auth.signOut();
     } on AuthFailure catch (failure) {
+      if (mounted) setState(() => _loggingOut = false);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(failure.message)));
       return;
     }
 
+    // AuthGate may already have replaced this screen while signOut ran.
+    if (!navigator.mounted) return;
     // Clear the whole stack so Back can't return to the app. AuthGate sees
     // that nobody is signed in and shows Login.
     navigator.pushAndRemoveUntil(
@@ -140,9 +150,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 28),
           // Log out works in every state, so nobody gets stuck on an error.
           OutlineActionButton(
-            label: 'Log out',
+            label: _loggingOut ? 'Logging out...' : 'Log out',
             icon: Icons.logout,
-            onPressed: _confirmLogOut,
+            onPressed: _loggingOut ? null : _confirmLogOut,
           ),
           const SizedBox(height: 12),
           const Text(

@@ -26,6 +26,7 @@ class FakeAuthService implements AuthService {
     AppUser? signedInUser,
     this.failure,
     this.signOutFailure,
+    this.signOutHold,
     this.hold,
     this.resetFailure,
   }) : _current = signedInUser;
@@ -38,6 +39,10 @@ class FakeAuthService implements AuthService {
 
   // When set, signOut throws this and the user stays signed in.
   AuthFailure? signOutFailure;
+
+  // When set, signOut waits for it. Lets a test inspect the screen and try
+  // tapping again while logout is still running.
+  Completer<void>? signOutHold;
 
   // When set, signIn and signUp wait for it. Lets a test look at the screen
   // while a request is still running.
@@ -89,6 +94,7 @@ class FakeAuthService implements AuthService {
   @override
   Future<void> signOut() async {
     signOutCalls++;
+    await signOutHold?.future;
     final failure = signOutFailure;
     if (failure != null) throw failure;
     _set(null);

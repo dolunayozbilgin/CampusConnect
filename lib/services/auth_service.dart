@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 import 'auth_failure.dart';
+import 'settings_service.dart';
 
 // Everything the app needs from authentication. Widgets and providers depend
 // on this class, not on Firebase, so tests can swap in a fake.
@@ -33,15 +35,27 @@ abstract class AuthService {
 }
 
 class FirebaseAuthService implements AuthService {
-  FirebaseAuthService({FirebaseAuth? auth, this.timeout = defaultTimeout})
-    : _authOverride = auth;
+  FirebaseAuthService({
+    FirebaseAuth? auth,
+    SettingsService? settings,
+    Future<void> Function()? clearFirestoreCache,
+    this.timeout = defaultTimeout,
+    @visibleForTesting this.signOutAction,
+  }) : _authOverride = auth,
+       _settings = settings ?? SettingsService(),
+       _clearFirestoreCache =
+           clearFirestoreCache ?? _defaultClearFirestoreCache;
 
   // Matches the 10-second limit used by the Firestore services so poor
   // connectivity produces a clear error instead of hanging forever.
   static const defaultTimeout = Duration(seconds: 10);
 
   final FirebaseAuth? _authOverride;
+  final SettingsService _settings;
+  final Future<void> Function() _clearFirestoreCache;
   final Duration timeout;
+  @visibleForTesting
+  final Future<void> Function()? signOutAction;
 
   FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
 
@@ -97,7 +111,25 @@ class FirebaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> signOut() => runGuarded(_auth.signOut);
+  Future<void> signOut() async {
+    await runGuarded(() => (signOutAction ?? _auth.signOut)());
+    await _clearLocalUserData();
+  }
+
+  Future<void> _clearLocalUserData() async {
+    await _settings.clearAll();
+    try {
+      await _clearFirestoreCache().timeout(timeout);
+    } catch (_) {
+      // Clearing the offline cache is best-effort and must not block logout.
+    }
+  }
+
+  static Future<void> _defaultClearFirestoreCache() async {
+    final db = FirebaseFirestore.instance;
+    await db.terminate();
+    await db.clearPersistence();
+  }
 
   @override
   Future<void> sendPasswordReset({required String email}) {

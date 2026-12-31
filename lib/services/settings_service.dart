@@ -67,4 +67,16 @@ class SettingsService {
       // Nothing to clear.
     }
   }
+
+  // Removes all saved per-user feed preferences when signing out so the next
+  // account on the same device starts from a clean slate.
+  Future<void> clearAll() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_categoryKey);
+      await prefs.remove(_recentKey);
+    } catch (e) {
+      // Failing to clear preferences should not block sign out.
+    }
+  }
 }

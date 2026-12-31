@@ -2,7 +2,7 @@
     <!-- Login and events need Firebase, so release builds need internet. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="campusconnect"
+        android:label="CampusConnect"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

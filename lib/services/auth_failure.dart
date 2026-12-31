@@ -46,6 +46,11 @@ class AuthFailure implements Exception {
           code,
           'No internet connection. Check your network and try again.',
         );
+      case 'timeout':
+        return AuthFailure(
+          code,
+          'The request took too long. Check your connection and try again.',
+        );
       default:
         return AuthFailure(code, 'Something went wrong. Please try again.');
     }

@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 
 import '../models/app_user.dart';
 import 'auth_failure.dart';
@@ -29,10 +33,17 @@ abstract class AuthService {
 }
 
 class FirebaseAuthService implements AuthService {
-  FirebaseAuthService({FirebaseAuth? auth})
-    : _auth = auth ?? FirebaseAuth.instance;
+  FirebaseAuthService({FirebaseAuth? auth, this.timeout = defaultTimeout})
+    : _authOverride = auth;
 
-  final FirebaseAuth _auth;
+  // Matches the 10-second limit used by the Firestore services so poor
+  // connectivity produces a clear error instead of hanging forever.
+  static const defaultTimeout = Duration(seconds: 10);
+
+  final FirebaseAuth? _authOverride;
+  final Duration timeout;
+
+  FirebaseAuth get _auth => _authOverride ?? FirebaseAuth.instance;
 
   @override
   AppUser? get currentUser => _toAppUser(_auth.currentUser);
@@ -47,7 +58,7 @@ class FirebaseAuthService implements AuthService {
 
   @override
   Future<AppUser> signIn({required String email, required String password}) {
-    return _guard(() async {
+    return runGuarded(() async {
       final credential = await _auth.signInWithEmailAndPassword(
         email: email.trim(),
         password: password,
@@ -62,7 +73,7 @@ class FirebaseAuthService implements AuthService {
     required String email,
     required String password,
   }) {
-    return _guard(() async {
+    return runGuarded(() async {
       final credential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
@@ -73,8 +84,8 @@ class FirebaseAuthService implements AuthService {
       // The account already exists at this point. A failed name update must
       // not turn a successful sign up into an error.
       try {
-        await user.updateDisplayName(name.trim());
-      } on FirebaseAuthException {
+        await user.updateDisplayName(name.trim()).timeout(timeout);
+      } on Exception {
         // The name can be set again from Edit profile.
       }
       return AppUser(
@@ -86,20 +97,25 @@ class FirebaseAuthService implements AuthService {
   }
 
   @override
-  Future<void> signOut() => _guard(_auth.signOut);
+  Future<void> signOut() => runGuarded(_auth.signOut);
 
   @override
   Future<void> sendPasswordReset({required String email}) {
-    return _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
+    return runGuarded(() => _auth.sendPasswordResetEmail(email: email.trim()));
   }
 
-  // Turns anything that goes wrong into an AuthFailure, so a screen only
-  // ever has to catch one type and the app does not crash on a bad request.
-  Future<T> _guard<T>(Future<T> Function() action) async {
+  // Turns timeouts, offline errors and Firebase failures into an AuthFailure,
+  // so screens only ever catch one type and never wait forever.
+  @visibleForTesting
+  Future<T> runGuarded<T>(Future<T> Function() action) async {
     try {
-      return await action();
+      return await action().timeout(timeout);
     } on AuthFailure {
       rethrow;
+    } on TimeoutException {
+      throw AuthFailure.fromCode('timeout');
+    } on SocketException {
+      throw AuthFailure.fromCode('network-request-failed');
     } on FirebaseAuthException catch (e) {
       throw AuthFailure.fromCode(e.code);
     } on Exception {

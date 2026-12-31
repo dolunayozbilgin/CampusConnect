@@ -58,4 +58,17 @@ void main() {
 
     expect(await settings.loadRecentSearches(), isEmpty);
   });
+
+  test('clearAll resets both the saved category and recent searches', () async {
+    SharedPreferences.setMockInitialValues({
+      'feed_category': 'Sports',
+      'recent_searches': ['film', 'yoga'],
+    });
+    final settings = SettingsService();
+
+    await settings.clearAll();
+
+    expect(await settings.loadCategory(), 'All');
+    expect(await settings.loadRecentSearches(), isEmpty);
+  });
 }

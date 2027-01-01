@@ -254,4 +254,70 @@ void main() {
     expect(find.byType(ProfileScreen), findsOneWidget);
     expect(find.byType(LoginScreen), findsNothing);
   });
+
+  testWidgets('double-tapping log out only signs out once', (tester) async {
+    final hold = Completer<void>();
+    final service = FakeAuthService(
+      signedInUser: testUser,
+      signOutHold: hold,
+    );
+    await tester.pumpWidget(_app(service: service));
+
+    final logOut = find.text('Log out');
+    await tester.ensureVisible(logOut);
+    await tester.tap(logOut);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Logging out...'), findsOneWidget);
+    expect(find.text('Log out?'), findsNothing);
+    expect(service.signOutCalls, 1);
+
+    final button = tester.widget<OutlinedButton>(
+      find.ancestor(
+        of: find.text('Logging out...'),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    expect(button.onPressed, isNull);
+
+    // Tapping the disabled button does not open another dialog or sign out.
+    await tester.tap(find.text('Logging out...'), warnIfMissed: false);
+    await tester.pump();
+    expect(find.text('Log out?'), findsNothing);
+    expect(service.signOutCalls, 1);
+
+    hold.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+  });
+
+  testWidgets('a timed out log out shows a message and re-enables the button', (
+    tester,
+  ) async {
+    final service = FakeAuthService(
+      signedInUser: testUser,
+      signOutFailure: AuthFailure.fromCode('timeout'),
+    );
+    await tester.pumpWidget(_app(service: service));
+
+    final logOut = find.text('Log out');
+    await tester.ensureVisible(logOut);
+    await tester.tap(logOut);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Log out'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('took too long'), findsOneWidget);
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    final button = tester.widget<OutlinedButton>(
+      find.ancestor(
+        of: find.text('Log out'),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    expect(button.onPressed, isNotNull);
+  });
 }

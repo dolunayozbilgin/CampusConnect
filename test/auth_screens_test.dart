@@ -131,6 +131,30 @@ void main() {
       expect(find.textContaining('Too many attempts'), findsNothing);
     });
 
+    testWidgets('a timeout shows a clear message and re-enables Log in', (
+      tester,
+    ) async {
+      final service = FakeAuthService(
+        failure: AuthFailure.fromCode('timeout'),
+      );
+      await tester.pumpWidget(
+        authTestApp(home: const LoginScreen(), service: service),
+      );
+      await _fillLogin(tester);
+
+      await _tap(tester, 'Log in');
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'The request took too long. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(_buttonEnabled(tester, 'Log in'), isTrue);
+    });
+
     testWidgets('a successful login opens the feed through AuthGate', (
       tester,
     ) async {

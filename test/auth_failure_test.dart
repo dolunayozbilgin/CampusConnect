@@ -45,6 +45,14 @@ void main() {
       );
     });
 
+    test('a timeout gives a clear connection message', () {
+      final failure = AuthFailure.fromCode('timeout');
+
+      expect(failure.code, 'timeout');
+      expect(failure.message, contains('took too long'));
+      expect(failure.message, contains('connection'));
+    });
+
     test('an unknown code still gives a readable message', () {
       final failure = AuthFailure.fromCode('something-new');
 

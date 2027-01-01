@@ -93,14 +93,18 @@ same category next time.
 
 The last 5 searches typed on the feed are saved too (`recent_searches`). They
 show as chips under the search box, and tapping one runs it again. Broken or
-missing saved values fall back to 'All' and an empty list.
+missing saved values fall back to 'All' and an empty list. Both saved settings
+are cleared on logout (`SettingsService.clearAll`).
 
 ### Offline
 
 Firestore keeps a copy of the loaded events on the phone. Without a
 connection the feed still shows them, with a "You're offline" banner because
 they may be out of date. When the connection is back Firestore sends the new
-data and the banner goes away (`EventService.watchOffline`).
+data and the banner goes away (`EventService.watchOffline`). On logout, the app
+also terminates and clears Firestore's local offline cache
+(`terminate` + `clearPersistence`) so another user on the same device does not
+see the previous user's cached data.
 
 ### Sample events
 
@@ -116,15 +120,18 @@ email and password (enable the **Email/Password** provider in the Firebase
 console).
 
 - `lib/services/auth_service.dart` is the only file that talks to
-  `FirebaseAuth`. It returns an `AppUser` and turns Firebase errors into
-  readable messages (wrong password, email already in use, weak password, no
-  connection, too many attempts).
+  `FirebaseAuth`. It returns an `AppUser`, enforces a 10-second timeout so
+  requests cannot hang forever, and turns Firebase, offline and timeout errors
+  into readable messages (wrong password, email already in use, weak password,
+  no connection, timeout, too many attempts). After sign out succeeds, it
+  clears saved `SettingsService` preferences and the local Firestore cache.
 - `lib/providers/auth_provider.dart` keeps the signed-in user for the whole
   app with Provider.
 - `lib/screens/auth_gate.dart` is the first screen: a loading indicator while
   the saved session is checked, then the event feed for a signed-in user and
   Login otherwise. A user who reopens the app stays signed in, and after
-  logout Back cannot return to the app.
+  logout Back cannot return to the app. The **Log out** button is disabled
+  while signing out to prevent double taps.
 - `lib/screens/reset_password_screen.dart` sends password reset emails through
   Firebase Authentication (`sendPasswordResetEmail`).
 
@@ -171,3 +178,45 @@ Feed only lists events that have not ended yet.
   `events/{eventId}/comments/{commentId}` (signed-in read/create under own uid,
   author-only delete). Paste `firestore.rules` into **Firestore Database >
   Rules** in the Firebase console and publish it.
+
+## Testing
+
+Run static analysis and the full automated test suite from the project root:
+
+```bash
+flutter analyze
+flutter test
+```
+
+All unit and widget tests live in `test/` and run completely offline using fake
+services in `test/support/` and mocked `SharedPreferences` (no live Firebase or
+network connection required). They cover model parsing, auth error/timeout
+handling, logout cache and settings cleanup, persistence of the feed category
+and recent searches, offline banner behavior, event CRUD, attendance, profile
+flows, discussion comments, and double-tap/small-screen stability.
+
+## Release Build
+
+The app version is set to `1.0.0+1` in `pubspec.yaml`. The main Android
+manifest (`android/app/src/main/AndroidManifest.xml`) declares the
+`android.permission.INTERNET` permission and sets the launcher label to
+`CampusConnect`. Custom launcher icons generated from `assets/images/logo.png`
+are configured across all `android/app/src/main/res/mipmap-*` densities.
+
+Build a release APK with:
+
+```bash
+flutter build apk --release
+```
+
+Do not commit generated APKs or custom signing keys to the repository.
+
+## Known Limitations
+
+- Event cover photos uploaded from the device are stored as base64 `data:` URLs
+  in Firestore (up to 600 KB) instead of Firebase Storage.
+- Write actions (creating/editing/cancelling/deleting events, joining/leaving,
+  saving a profile, and posting/deleting comments) require an active internet
+  connection and time out after 10 seconds when offline.
+- On Flutter Web, calling Firestore `terminate()` / `clearPersistence()` on
+  logout requires reloading the page before starting a new session.
